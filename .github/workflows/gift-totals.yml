@@ -1,0 +1,35 @@
+name: Gift totals
+on:
+  # Add when the section goes live:
+  # schedule:
+  #   - cron: '7,22,37,52 * * * *'
+  workflow_dispatch:
+    inputs:
+      need:
+        description: Which need was the money spent on?
+        type: choice
+        options: [Keeping SpelldaSpeech online]
+      amount:
+        description: How much was spent, in US dollars?
+        required: false
+permissions:
+  contents: write
+concurrency: gift-totals
+jobs:
+  totals:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 gifts/totals.py gifts
+        env:
+          STRIPE_KEY: ${{ secrets.STRIPE_KEY }}
+          NEED: ${{ inputs.need }}
+          AMOUNT: ${{ inputs.amount }}
+      - run: |
+          git add gifts
+          git diff --cached --quiet && exit 0
+          git config user.name gift-totals
+          git config user.email gift-totals@users.noreply.github.com
+          git commit -qm 'Update gift totals'
+          git pull -q --rebase && git push -q
