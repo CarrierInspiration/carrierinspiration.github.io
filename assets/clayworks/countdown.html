@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Pieces that can still be made</title>
+<style>
+@font-face{font-family:Cormorant;src:url(../cormorant-garamond-latin-600-normal.woff2) format("woff2");font-weight:600}
+@font-face{font-family:Inter;src:url(../inter-latin-500-normal.woff2) format("woff2");font-weight:500}
+*{box-sizing:border-box}
+body{margin:0;background:#F4EFE8;color:#492A1C;font:500 15px/1.45 Inter,system-ui,sans-serif;text-align:center;padding:18px 20px}
+#count{font:600 64px/1 Cormorant,Georgia,serif;color:#A32A1E;margin:0}
+#label{font:600 23px/1.2 Cormorant,Georgia,serif;margin:4px 0 8px}
+#note{max-width:460px;margin:0 auto;color:#6C5B51}
+</style>
+</head>
+<body>
+<p id="count" hidden></p>
+<p id="label">Numbers are limited</p>
+<p id="note">Each piece is made by hand before the maker's planned trip to the United States.</p>
+<script>
+// Change these two lines if the plans change.
+const TRAVEL_DATE = "2027-01-24"; // planned day of travel, year-month-day
+const PIECES_PER_DAY = 2;
+
+// Today's date in Zambia, so everyone sees the same number.
+const today = new Intl.DateTimeFormat("en-CA", {timeZone: "Africa/Lusaka", year: "numeric", month: "2-digit", day: "2-digit"}).format(new Date());
+const daysLeft = Math.round((Date.parse(TRAVEL_DATE) - Date.parse(today)) / 86400000);
+const left = Math.max(0, daysLeft * PIECES_PER_DAY);
+const dateText = new Date(TRAVEL_DATE + "T12:00:00Z").toLocaleDateString("en-US", {month: "long", day: "numeric", year: "numeric", timeZone: "UTC"});
+const set = (id, text) => { document.getElementById(id).textContent = text; };
+
+if (left > 0) {
+  set("count", left);
+  document.getElementById("count").hidden = false;
+  set("label", `is the most that can still be made before ${dateText.replace(/, \d+$/, "")}`);
+  set("note", `Every piece is made by hand, about ${PIECES_PER_DAY} a day, so this number drops by ${PIECES_PER_DAY} each day. It counts making time and does not subtract pieces already reserved. If the travel date changes, the number will change too.`);
+} else {
+  set("label", "This batch has closed");
+  set("note", "We will email you if we can still offer the piece you want.");
+}
+</script>
+</body>
+</html>
