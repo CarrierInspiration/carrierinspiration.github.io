@@ -8,7 +8,7 @@ on:
       need:
         description: Which need was the money spent on?
         type: choice
-        options: [Keeping SpelldaSpeech online]
+        options: [Growing SpelldaSpeech and Living Words]
       amount:
         description: How much was spent, in US dollars?
         required: false
