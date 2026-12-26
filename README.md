@@ -13,7 +13,7 @@ This repository hosts the Stellar TOML file and official coin image for the PNEU
 
 ## Purpose
 
-Every transaction using PNEUMA automatically contributes 1% to Zambian-based ministries, empowering Gospel work on both sides of the globe.
+10% of all PNEUMA, 14,400 coins, is set aside for gospel ministry in Zambia, empowering Gospel work on both sides of the globe.
 
 > “For the earth will be filled with the knowledge of the glory of the Lord as the waters cover the sea.” — Habakkuk 2:14
 
