@@ -10,8 +10,7 @@
     {"id": "sds-button","title": "Point home to SpelldaSpeech","line": "Your site now opens the new version.","img": "story.jpg","who": "claude","done": "2026-12-27","links": [["See it on the education page","../education/#spelldaspeech"]]},
     {"id": "clay-line","title": "Hopeful words for clay","line": "The home video now speaks in hope and faith.","img": "clay.jpg","who": "claude","done": "2026-12-27","links": [["Open the home page","../"]]},
     {"id": "tap-buttons","title": "Tap every button","line": "Do the links on your home page open the right places?","img": "tap.svg","who": "you","links": [["Check \"Find everything we do\"","../#links"],["Check \"Ways to give\"","../#give"]],"done": "2026-12-27"},
-    {"id": "offline","title": "Read with no internet","line": "Turn on airplane mode, open SpelldaSpeech from its own home screen button, and play a story.","img": "offline.svg","who": "you","done": "2026-12-27","links": [["See the stories with internet","../spelldaspeech/#stories"]]},
-    {"id": "goals-video","title": "Watch the goals video","line": "Is any Great Commission goal still unclear?","img": "goals.jpg","who": "you","links": [["Go to the video","../great-commission/"],["Read each goal","../great-commission/#goals"]]}
+    {"id": "offline","title": "Read with no internet","line": "Turn on airplane mode, open SpelldaSpeech from its own home screen button, and play a story.","img": "offline.svg","who": "you","done": "2026-12-27","links": [["See the stories with internet","../spelldaspeech/#stories"]]}
    ]
   },
   {
