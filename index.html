@@ -82,8 +82,8 @@ footer nav{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 26px;font-
 <nav aria-label="Find us"><a href="https://wa.me/message/N64DHMEFJK5QL1">Message us on WhatsApp</a><a href="#links">All our links</a><a href="#give">Ways to give</a></nav></div></footer>
 <script>const v=document.querySelector('video'),b=document.querySelector('.play');b.hidden=false;v.controls=false;
 const tap=document.querySelector('.tap'),end=document.querySelector('.end'),cont=document.querySelector('.cont');
-const spots=[[38.5, 59.8, "#coaching", "Explore coaching"], [91.8, 97.3, "#disciple", "Join the movement"], [124.7, 137.2, "#education", "Try the reading app"], [166.0, 174.3, "#clayworks", "See the clayworks"], [186.8, 195.7, "#business", "See business setup"], [201.5, 240.6, "#pneuma", "Explore PNEUMA"], [322.3, 1000000000.0, "#sign", "Sign the petition"]];
-const show=()=>{const t=v.currentTime,s=b.hidden&&!v.ended&&spots.find(x=>t>=x[0]&&t<x[1]);if(s&&tap.hash!==s[2]||s&&!tap.textContent){tap.href=s[2];tap.textContent=s[3]}tap.hidden=!s};
+const spots=[[38.5, 59.8, "#coaching", "Explore coaching"], [91.8, 97.3, "#disciple", "Join the movement"], [124.7, 137.2, "education/", "Try the reading app"], [166.0, 174.3, "#clayworks", "See the clayworks"], [186.8, 195.7, "#business", "See business setup"], [201.5, 240.6, "#pneuma", "Explore PNEUMA"], [322.3, 1000000000.0, "#sign", "Sign the petition"]];
+const show=()=>{const t=v.currentTime,s=b.hidden&&!v.ended&&spots.find(x=>t>=x[0]&&t<x[1]);if(s&&tap.getAttribute('href')!==s[2]||s&&!tap.textContent){tap.href=s[2];tap.textContent=s[3]}tap.hidden=!s};
 const start=()=>{b.hidden=true;end.hidden=true;cont.hidden=true;v.controls=true;v.play()};
 b.onclick=()=>{start();v.focus()};v.ontimeupdate=v.onseeked=show;
 v.onplay=()=>{end.hidden=true;cont.hidden=true;v.controls=true};
