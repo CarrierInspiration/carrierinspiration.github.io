@@ -18,25 +18,25 @@ button:focus-visible{outline:3px solid #1a2440;outline-offset:2px}
 </style>
 </head>
 <body><main>
-<h1>Which voice is best?</h1>
-<p>Pick a voice and a mode, then tap letters. The real keyboard hasn’t changed.</p>
-<h2>Voice</h2><div class="row" id="voice"></div>
+<h1>New keyboard sounds</h1>
+<p>The letter sounds are now a real person. The names are the story voice, said quickly. Pick a mode, then tap letters. The real keyboard hasn’t changed.</p>
 <h2>Mode</h2><div class="row" id="mode"></div>
 <button class="all" id="all">Play all the letters</button>
 <h2>Letters</h2><div class="keys" id="keys"></div>
 <p id="msg" role="status"></p>
+<p style="font-size:.85rem;margin-top:1.5rem">Letter sounds: <a href="https://github.com/mdostal/ramble-hollow-phonics-sounds">Ramble Hollow Phonics Sounds</a>, free to use under the <a href="sounds-license.txt">MIT license</a>.</p>
 </main>
 <script>
-const $=id=>document.getElementById(id),A='abcdefghijklmnopqrstuvwxyz';let voice=1,mode=0,run=0;
+const $=id=>document.getElementById(id),A='abcdefghijklmnopqrstuvwxyz';let mode=1,run=0;
 const MODES=['Names','Short sounds','Long sounds'];
-const file=l=>`${voice}/${mode==0||(mode==2&&'aeiou'.includes(l))?'n':'s'}-${l}.mp3`;
+const file=l=>`r1/${mode==0?'n':mode==2&&'aeiou'.includes(l)?'l':'s'}-${l}.mp3`;
 let ctx;const store={};
 function wake(){ctx??=new (window.AudioContext||window.webkitAudioContext)();if(navigator.audioSession)navigator.audioSession.type='playback';ctx.resume()}
 const load=u=>store[u]??=fetch(u).then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(b=>new Promise((y,n)=>ctx.decodeAudioData(b,y,n))).catch(e=>{delete store[u];throw e});
 let now;async function say(l,mine){const key=$('k'+l);try{const b=await load(file(l));if(mine!==run)return;now?.stop();const s=ctx.createBufferSource();s.buffer=b;s.connect(ctx.destination);now=s;key.classList.add('on');$('msg').textContent='';
  await new Promise(done=>{s.onended=done;s.start()});}catch{$('msg').textContent='That sound didn’t load. Check your internet and try again.'}finally{key.classList.remove('on')}}
 function pick(id,names,get,set){names.forEach((t,i)=>{const b=document.createElement('button');b.textContent=t;b.onclick=()=>{set(i);run++;now?.stop();show()};$(id).append(b)});return()=>[...$(id).children].forEach((b,i)=>b.setAttribute('aria-pressed',i==get()))}
-const a=pick('voice',['Voice 1','Voice 2','Voice 3'],()=>voice-1,i=>voice=i+1),b=pick('mode',MODES,()=>mode,i=>mode=i);function show(){a();b()}show();
+const b=pick('mode',MODES,()=>mode,i=>mode=i);function show(){b()}show();
 for(const l of A){const k=document.createElement('button');k.id='k'+l;k.textContent=l.toUpperCase();k.onclick=()=>{wake();say(l,++run)};$('keys').append(k)}
 $('all').onclick=async()=>{wake();const mine=++run;for(const l of A){if(mine!==run)return;await say(l,mine);await new Promise(r=>setTimeout(r,350))}};
 </script>
