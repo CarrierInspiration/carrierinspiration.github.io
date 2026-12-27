@@ -75,6 +75,7 @@
    "quests": [
     {"id": "words-link","title": "Bring Living Words over","line": "Claude walks you through it, one tap at a time.","img": "notebook.svg","who": "you","say": "Quest: Bring Living Words over. Please walk me through connecting it to GitHub, one step at a time.","links": [["Open Lovable","https://lovable.dev/"]]},
     {"id": "words-site","title": "Living Words on your site","line": "On the home screen, and with no internet.","img": "edu.jpg","who": "claude","after": ["words-link"],"links": [["See it on the learning map","../education/#living-words"]]},
+    {"id": "picture-village","title": "Picture one village","line": "The Great Commission is fulfilled in one Zambian village. What do you see people doing there?","img": "village.svg","who": "you","say": "Quest: Picture one village [picture-village]\n\nPicture one Zambian village where the Great Commission has been fulfilled. What do you see people doing there?\n\nIn that village, I see people ","links": [["Read Matthew 28","https://biblehub.com/bsb/matthew/28.htm"]]},
     {"id": "fresh-numbers","title": "Fresh numbers each month","line": "The goals page updates by itself.","img": "calendar.svg","who": "claude","links": [["See the numbers now","../great-commission/#countries"]]}
    ]
   }
