@@ -52,6 +52,10 @@
    "month": 0,
    "given": 0,
    "spent": 0
+  },
+  "pool": {
+   "given": 0,
+   "spent": 0
   }
  }
 }
