@@ -1,0 +1,23 @@
+{
+ "updated": "2026-12-28",
+ "goals": {
+  "path1": {
+   "given": 0,
+   "spent": 0
+  },
+  "path2": {
+   "month": 0,
+   "given": 0,
+   "spent": 0
+  },
+  "path3": {
+   "given": 0,
+   "spent": 0
+  },
+  "online": {
+   "month": 0,
+   "given": 0,
+   "spent": 0
+  }
+ }
+}
