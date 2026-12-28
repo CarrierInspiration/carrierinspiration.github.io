@@ -19,31 +19,37 @@
    "given": 0,
    "spent": 0
   },
-  "sponsor": {
-   "given": 0,
-   "spent": 0
-  },
-  "bibles": {
-   "given": 0,
-   "spent": 0
-  },
-  "pottery": {
-   "given": 0,
-   "spent": 0
-  },
-  "readers": {
-   "given": 0,
-   "spent": 0
-  },
-  "kiln": {
-   "given": 0,
-   "spent": 0
-  },
-  "shop": {
-   "given": 0,
-   "spent": 0
-  },
   "farm": {
+   "given": 0,
+   "spent": 0
+  },
+  "coaching": {
+   "month": 0,
+   "given": 0,
+   "spent": 0
+  },
+  "disciple": {
+   "month": 0,
+   "given": 0,
+   "spent": 0
+  },
+  "education": {
+   "month": 0,
+   "given": 0,
+   "spent": 0
+  },
+  "clayworks": {
+   "month": 0,
+   "given": 0,
+   "spent": 0
+  },
+  "business": {
+   "month": 0,
+   "given": 0,
+   "spent": 0
+  },
+  "pneuma": {
+   "month": 0,
    "given": 0,
    "spent": 0
   }
