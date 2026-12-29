@@ -1,7 +1,7 @@
 // Opens from the phone's saved copy, then fetches a newer one for next time.
 // Raise the number in CACHE with every change, so phones notice it.
 // Other apps on this website keep their own caches, so only "wordkeeper-" ones are touched.
-const CACHE = 'wordkeeper-v6';
+const CACHE = 'wordkeeper-v7';
 const FILES = ['./', 'app.css', 'app.js', 'hand.woff2', 'manifest.webmanifest', 'icon-192.png', 'apple-touch-icon.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE)

@@ -85,6 +85,7 @@ textarea::placeholder{color:#1d1b2e;opacity:.6}
 .end small{display:block;font-size:16px;margin-bottom:26px}
 .pick .week{height:52px;flex:none}
 .pick .day{font-size:17px;line-height:20px;padding-top:2px;border-color:#8b8577}
+.pick .minis span{font-size:10px;letter-spacing:-.2px;white-space:nowrap}
 .pick .day[disabled]{opacity:.28}
 .pick .nav b{font-size:18px}
 .pick .heads{margin-top:10px}
