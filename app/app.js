@@ -6,16 +6,31 @@
 var KEY = 'storehouse.v1';
 var many = function (n, one) { return n + ' ' + one + (n === 1 ? '' : 's'); };
 // key: where the app keeps its progress, read directly on phones where the apps share storage. shown: listed before anything is stored.
-// wrap: from that storage to a code's data. count: how much is in a save, 0 for nothing. where: the button in the app.
+// wrap: from that storage to a code's data. count: how much is in a save, 0 for nothing.
+// join: adds what data d has to storage o and takes nothing away; the same rules as the app's own Restore my progress.
+function union(a, b, key) { var have = {}; a = (a || []).slice(); a.forEach(function (x) { have[key(x)] = 1; }); (b || []).forEach(function (x) { if (!have[key(x)]) { have[key(x)] = 1; a.push(x); } }); return a; }
 var APPS = {
-  spelldaspeech: { name: 'SpelldaSpeech', url: '../spelldaspeech/', key: 'spelldaspeech.progress.v1', shown: true, line: 'It all starts with one word, the Word of God', unit: 'word', where: 'Tap My words, then ',
+  spelldaspeech: { name: 'SpelldaSpeech', url: '../spelldaspeech/', key: 'spelldaspeech.progress.v1', shown: true, line: 'It all starts with one word, the Word of God', unit: 'word',
     wrap: function (o) { return { known: o.known || [], own: o.own || [] }; },
+    join: function (o, d) { var low = function (w) { return String(w).toLowerCase(); }; o.known = union(o.known, d.known, String); o.own = union(o.own, d.own, low); },
     count: function (d) { var s = {}; (d.known || []).concat(d.own || []).forEach(function (w) { s[String(w).toLowerCase()] = 1; }); return Object.keys(s).length; } },
-  wordkeeper: { name: 'WordKeeper', url: '../wordkeeper/', key: 'wordkeeper.v1', shown: true, line: 'Keep your word', unit: 'note', where: 'On the first screen, or in How it works, tap ',
+  wordkeeper: { name: 'WordKeeper', url: '../wordkeeper/', key: 'wordkeeper.v1', shown: true, line: 'Keep your word', unit: 'note',
     wrap: function (o) { return { wordkeeper: 1, notes: o.notes || [], made: o.made || {} }; },
+    join: function (o, d) {
+      o.notes = union(o.notes, d.notes, function (n) { return String(n && n.id); }); o.made = o.made || {};
+      Object.keys(d.made || {}).forEach(function (k) { o.made[k] = Math.max(o.made[k] || 0, d.made[k]); });
+    },
     count: function (d) { return (d.notes || []).length; } },
-  quest: { name: 'Website Quest', url: '../quest/', key: 'website-quest-v1', shown: false, line: 'Build the ministry website', unit: 'answer', where: 'At the top, or under How to play, tap ',
+  quest: { name: 'Website Quest', url: '../quest/', key: 'website-quest-v1', shown: false, line: 'Build the ministry website', unit: 'answer',
     wrap: function (o) { return o; },
+    join: function (o, d) {
+      function add(a, b, k) { a[k] = a[k] || {}; Object.keys(b[k] || {}).forEach(function (x) { if (!(x in a[k])) a[k][x] = b[k][x]; }); }
+      ['ticks', 'told', 'asked', 'pass'].forEach(function (k) { add(o, d, k); });
+      var c = o.conn = o.conn || {}, e = d.conn || {}; ['del', 'edit', 'ok'].forEach(function (k) { add(c, e, k); });
+      if (e.add && (c.add || '').indexOf(e.add) < 0) c.add = (c.add ? c.add + '\n' : '') + e.add;
+      if (!c.sent && e.sent) c.sent = e.sent;
+      if (!o.lit && d.lit) o.lit = d.lit;
+    },
     count: function (d) { var c = d.conn || {}, n = c.add ? 1 : 0; [d.ticks, d.asked, d.pass, c.del, c.edit, c.ok].forEach(function (x) { n += Object.keys(x || {}).length; }); return n; } }
 };
 // The first screen, by topic: name, what is in it, where its heading goes, what that says, and a line for a topic without apps.
@@ -28,7 +43,7 @@ var TOPICS = [
   ['Digital Business Setup', [], '../#business', 'See the page', 'Put a small business online'],
   ['Website', ['quest']] // see SHOW
 ];
-function app(id) { return APPS[id] || { name: id.charAt(0).toUpperCase() + id.slice(1), unit: 'item', where: 'Tap ', count: function () { return -1; } }; }
+function app(id) { return APPS[id] || { name: id.charAt(0).toUpperCase() + id.slice(1), unit: 'item', count: function () { return -1; } }; }
 
 var SaveCode = {
   sum: function (s) { var h = 2166136261; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return ('0000000' + (h >>> 0).toString(16)).slice(-8); },
@@ -63,14 +78,14 @@ function sds(body) {
   for (; i < by.length; i++) own += String.fromCharCode(by[i]);
   return n + own.split(' ').filter(Boolean).length;
 }
-// Every whole code in a text: [{id, code, n}]. n is how much is saved, or -1 when that isn't known.
+// Every whole code in a text: [{id, code, n, data}]. n is how much is saved, or -1 when that isn't known. No data in SpelldaSpeech's own kind.
 function find(text) {
   function scan(t) {
     var out = [], m, re = /CIM1\.([a-z0-9-]+)\.([A-Za-z0-9+\/]+)\.([0-9a-f]{8})/g, rest = t;
     while ((m = re.exec(t))) {
       rest = rest.replace(m[0], ' ');
       if (SaveCode.sum(m[1] + m[2]) !== m[3]) continue;
-      try { out.push({ id: m[1], code: m[0], n: app(m[1]).count(JSON.parse(decodeURIComponent(escape(atob(m[2]))))) }); } catch (e) {}
+      try { var o = JSON.parse(decodeURIComponent(escape(atob(m[2])))); out.push({ id: m[1], code: m[0], n: app(m[1]).count(o), data: o }); } catch (e) {}
     }
     re = /SDS1([A-Z2-7]+)/g; rest = rest.toUpperCase();
     while ((m = re.exec(rest))) { var n = sds(m[1]); if (n >= 0) out.push({ id: 'spelldaspeech', code: m[0], n: n }); }
@@ -79,24 +94,26 @@ function find(text) {
   var got = scan(text);
   if (!got.length) got = scan(text.replace(/\s+/g, ''));
   if (!got.length) try { // WordKeeper's first kind of copy
-    var o = JSON.parse(text); if (o && o.wordkeeper && Array.isArray(o.notes)) got = [{ id: 'wordkeeper', code: SaveCode.pack('wordkeeper', APPS.wordkeeper.wrap(o)), n: o.notes.length }];
+    var o = JSON.parse(text); if (o && o.wordkeeper && Array.isArray(o.notes)) got = [{ id: 'wordkeeper', code: SaveCode.pack('wordkeeper', APPS.wordkeeper.wrap(o)), n: o.notes.length, data: o }];
   } catch (e) {}
   return got;
 }
 
 // ---- storage: apps[id] is a list of {code, at, n, self}, newest first; self is 1 when it was saved without a tap. last[id]: when it was last found up to date.
-// spare: the codes in the last spare copy. The apps write here too (SaveCode.auto), so it is read again before every change.
-var S = { apps: {}, spare: '' };
+// The apps write here too (SaveCode.auto), so it is read again before every change.
+var S = { apps: {} };
 function load() { try { var was = JSON.parse(localStorage.getItem(KEY) || '{}'); if (was.apps) S = was; return true; } catch (e) { return false; } }
 if (!load()) { try { localStorage.setItem(KEY + '.unreadable', localStorage.getItem(KEY)); } catch (x) {} }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); return true; } catch (e) { return false; } }
 function stored() { return Object.keys(S.apps).filter(function (id) { return S.apps[id].length; }); }
+// Everything saved, as codes. An app with a restored code it hasn't picked up yet gives both that and what it holds itself.
 function bundle() {
   var c = stored().map(function (id) { return S.apps[id][0].code; });
+  collect().forEach(function (x) { if (waiting(x.id) && c.indexOf(x.code) < 0) c.push(x.code); });
   c.sort(function (a, b) { return a.slice(0, 4) < b.slice(0, 4) ? 1 : -1; }); // SDS1 first
   return c.join('\n');
 }
-// SHARED: the apps' storage can be read here. True on Android and computers, and on an iPhone inside this app's Home Screen copy, which covers the
+// SHARED: the apps opened from here keep their progress in this storage for good. Not in an iPhone's browser. This app's Home Screen copy covers the
 // whole site. Its first address ends in ?home=2 (?home=1: a Storehouse that was added on December 29, with the old picture).
 function installed() { return navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches); }
 function apple() { return /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) || (/Mac/.test(navigator.platform) && !/Chrome|Firefox/.test(navigator.userAgent) && installed()); }
@@ -106,7 +123,7 @@ if (installed()) try {
   if (from && from[1] === '1') sessionStorage.setItem('cim.old', '1');
   HOUSE = sessionStorage.getItem('cim.house') === '1'; OLD = sessionStorage.getItem('cim.old') === '1';
 } catch (e) {}
-var SHARED = !IOS || HOUSE;
+var SHARED = !LOOSE;
 // The quest page isn't public, so the app shows it only to whoever added it from there (?with=quest, see quest.webmanifest) or has a save of it.
 var SHOW = {}; try { if (/[?&]with=quest/.test(location.search)) localStorage.setItem('cim.show.quest', '1'); SHOW.quest = localStorage.getItem('cim.show.quest'); } catch (e) {}
 function waiting(id) { try { return localStorage.getItem('cim.put.' + id) !== null; } catch (e) { return false; } }
@@ -120,22 +137,32 @@ function gather() {
   });
   if (got && !save()) S = JSON.parse(before);
 }
-// Leaves each code where its app looks when it opens.
-function leave(ids, codes) { try { ids.forEach(function (id, i) { localStorage.setItem('cim.put.' + id, codes[i]); }); return true; } catch (e) { return false; } }
-// Files each code under its app. Returns what to tell the person.
-function keep(list) {
-  load();
-  var before = JSON.stringify(S), done = [], empty = [];
-  list.forEach(function (x) {
-    if (x.n === 0) { empty.push(app(x.id).name); return; }
-    SaveCode.file(S, x.id, x.code, x.n, false); done.push(app(x.id).name);
-  });
-  if (!save()) { S = JSON.parse(before); return 'This phone did not save that. Turn off Private Browsing, or free some space.'; }
-  var into = SHARED ? list.filter(function (x) { return x.n !== 0 && APPS[x.id]; }) : [];
-  var there = into.length && leave(into.map(function (x) { return x.id; }), into.map(function (x) { return x.code; }));
+function and(a) { return a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1] : a[0]; }
+// Puts each code straight into its app: adds what is missing there, and changes or removes nothing. Returns what to tell the person.
+// SpelldaSpeech's own kind of code can only be read there, so it is left where SpelldaSpeech looks when it opens.
+function restore(list) {
+  load(); gather();
+  var done = [], empty = [], undo = [];
+  function set(k, v) { undo.push([k, localStorage.getItem(k)]); localStorage.setItem(k, v); }
+  function tell(a, id) { var n = app(id).name; if (a.indexOf(n) < 0) a.push(n); }
+  try {
+    list.forEach(function (x) {
+      if (x.n === 0) return tell(empty, x.id);
+      var a = APPS[x.id], o = null, was, bad = false;
+      if (a && x.data) {
+        was = localStorage.getItem(a.key);
+        if (was) try { o = JSON.parse(was); } catch (e) { bad = true; }
+        if (!bad) { o = o || (x.id === 'wordkeeper' ? { wordkeeper: 1 } : {}); a.join(o, a.wrap(x.data)); set(a.key, JSON.stringify(o)); return tell(done, x.id); }
+      }
+      if (a) set('cim.put.' + x.id, x.code);
+      SaveCode.file(S, x.id, x.code, x.n, false); set(KEY, JSON.stringify(S)); tell(done, x.id);
+    });
+  } catch (e) {
+    undo.reverse().forEach(function (u) { try { if (u[1] === null) localStorage.removeItem(u[0]); else localStorage.setItem(u[0], u[1]); } catch (x) {} });
+    load(); draw(); return 'This phone did not save that. Turn off Private Browsing, or free some space.';
+  }
   draw();
-  function and(a) { return a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1] : a[0]; }
-  return done.length ? and(done) + ' stored' + (there ? '. Open it and it is all there.' : '') : and(empty) + (empty.length > 1 ? ' have' : ' has') + ' nothing saved yet, so nothing was changed here.';
+  return done.length ? 'Your progress is back in ' + and(done) + '.' : 'There is no progress in that code for ' + and(empty) + ', so nothing was changed.';
 }
 
 // ---- small helpers
@@ -182,98 +209,58 @@ function byHand(text) {
   var d = screen('Copy this'), b = el('textarea'); p(d, 'Hold the text, tap Select All, then Copy.');
   b.readOnly = true; b.value = text; d.appendChild(b); end(d); b.focus(); b.setSelectionRange(0, text.length);
 }
-// A box to paste into, for phones that don't let a button read what was copied. It stores by itself once a whole code is in.
-function pasteBox(why) {
-  var d = screen('Paste your code'), b = el('textarea'), bad = el('p');
-  p(d, why || 'Hold your finger in the box, then tap Paste. It is stored right away.');
-  b.setAttribute('aria-label', 'Your code'); b.placeholder = 'Paste here'; b.setAttribute('autocapitalize', 'none'); b.spellcheck = false;
-  b.oninput = function () { var got = find(b.value); if (got.length) { close(); toast(keep(got)); } else bad.textContent = b.value.trim() ? 'That code isn’t whole yet. Copy it again in the app, then paste all of it.' : ''; };
-  d.appendChild(b); bad.setAttribute('role', 'alert'); d.appendChild(bad); end(d);
+// Restore progress: takes the text that Save progress copied, or a code from one app.
+function restoring() {
+  var d = screen('Restore progress'), b = el('textarea'), bad = el('p');
+  function use(t) { var got = find(t); if (got.length) { close(); toast(restore(got)); } return got.length; }
+  p(d, 'Copy the code you kept, then paste it here. It adds your progress to your apps and deletes nothing.');
+  if (navigator.clipboard && navigator.clipboard.readText) d.appendChild(btn('btn wide', 'Paste my code', function () {
+    asking = true; bad.textContent = '';
+    navigator.clipboard.readText().then(function (t) { asking = false; if (!use(t)) bad.textContent = 'What you last copied isn’t a save code. Copy your code again, then tap Paste my code.'; },
+      function () { asking = false; bad.textContent = 'Hold your finger in the box, then tap Paste.'; b.focus(); });
+  }));
+  b.setAttribute('aria-label', 'Your code'); b.placeholder = 'Or hold here and tap Paste'; b.setAttribute('autocapitalize', 'none'); b.spellcheck = false;
+  b.oninput = function () { bad.textContent = ''; if (b.value.trim() && !use(b.value)) bad.textContent = 'That code isn’t whole. Copy all of it, then paste it again.'; };
+  bad.setAttribute('role', 'alert'); d.appendChild(bad); d.appendChild(b);
+  if (stored().length) d.appendChild(btn('small', 'Go back to an earlier day', earlier));
+  end(d);
 }
 // A newer version is on the phone: show it, but never while a screen, a message or the phone's Paste question is open.
 var newer = false, asking = false;
 function renew() { if (newer) setTimeout(function () { if (!asking && !$('layer').firstChild && $('toast').className !== 'on') { newer = false; location.reload(); } }, 400); }
-function store() {
-  if (!navigator.clipboard || !navigator.clipboard.readText) return pasteBox();
-  asking = true;
-  navigator.clipboard.readText().then(function (t) {
-    asking = false;
-    var got = find(t); if (got.length) toast(keep(got)); else pasteBox('What you last copied isn’t a save code. Open your app, tap Save my progress, and come back. Or paste a code here.');
-  }, function () { asking = false; pasteBox(); });
-}
 // Where the storage is shared: read each app's progress without any copying.
 function collect() {
   return Object.keys(APPS).map(function (id) {
     try { var o = JSON.parse(localStorage.getItem(APPS[id].key)); if (!o) return null; var d = APPS[id].wrap(o); return { id: id, code: SaveCode.pack(id, d), n: APPS[id].count(d) }; } catch (e) { return null; }
   }).filter(function (x) { return x && x.n; });
 }
-function hand(ids, codes) {
-  if (!leave(ids, codes)) { return toast('This phone did not save that. Free some space, then try again.'); }
-  var d = screen(ids.length > 1 ? 'Every app is ready' : app(ids[0]).name + ' is ready');
-  p(d, 'Open ' + (ids.length > 1 ? 'each app' : 'it') + ' and your progress is there again.');
-  ids.forEach(function (id) { var r = el('div', 'row'); r.appendChild(pic(id)); r.appendChild(el('span', '', app(id).name)); if (app(id).url) { var a = el('a', 'btn', 'Open'); a.href = app(id).url; r.appendChild(a); } d.appendChild(r); });
-  end(d, 'Done');
-}
-function steps(ids) {
-  var d = screen('Copied');
-  p(d, ids.length > 1 ? 'All your codes are copied together. Each app picks out its own.' : 'The code for ' + app(ids[0]).name + ' is copied.');
-  ids.forEach(function (id) {
-    var c = el('div', 'row'), s = el('span'); c.appendChild(pic(id));
-    s.appendChild(el('b', '', app(id).name)); s.appendChild(el('br')); s.appendChild(document.createTextNode(app(id).where + 'Put my ' + (id === 'wordkeeper' ? 'notes' : 'progress') + ' back.'));
-    c.appendChild(s); d.appendChild(c);
-  });
-  p(d, 'Your phone may show a small Paste button. Tap it to agree.');
-  end(d, 'Done');
-}
-function put(ids) {
-  var codes = ids.map(function (id) { return S.apps[id][0].code; });
-  if (SHARED) return hand(ids, codes);
-  copy(ids.length === 1 ? codes[0] : bundle(), function () { steps(ids); });
-}
-function older(id) {
-  var d = screen(app(id).name + ' saves');
-  p(d, SHARED ? 'Tap Put back on any save. It adds what is in it to the app, and deletes nothing.' : 'The newest one is used first. To go back to an older one, tap Use this.');
-  S.apps[id].forEach(function (s, i) {
-    var r = el('div', 'row'); r.appendChild(el('span', '', size(id, s) + when(s.at)));
-    if (SHARED) r.appendChild(btn('btn two', 'Put back', function () { hand([id], [s.code]); }));
-    else if (i) r.appendChild(btn('btn', 'Use this', function () { S.apps[id].splice(i, 1); S.apps[id].unshift(s); save(); draw(); close(); toast('That save is first now. In My saves, tap Put it back to use it.'); }));
-    else r.appendChild(el('b', '', 'In use'));
-    d.appendChild(r);
+function earlier() {
+  var d = screen('Earlier days');
+  p(d, 'Your apps keep your last 14 days. Bring back adds what you had that day, and deletes nothing.');
+  stored().forEach(function (id) {
+    d.appendChild(el('h2', '', app(id).name));
+    S.apps[id].forEach(function (s) {
+      var r = el('div', 'row'); r.appendChild(el('span', '', size(id, s) + when(s.at)));
+      r.appendChild(btn('btn two', 'Bring back', function () { var got = find(s.code); close(); toast(restore(got)); })); d.appendChild(r);
+    });
   });
   end(d);
 }
-function spare() {
-  var t = bundle(), text = 'My Carrier Inspiration save codes, ' + new Date().toDateString() + '. To put them back, copy all of this, open the CIM App and tap Store a code.\n' + t;
-  function done() { S.spare = t; save(); draw(); }
-  function plain() { copy(text, function () { done(); toast('Copied. Paste it into your Notes, or a message to yourself.'); }); }
-  if (navigator.share) navigator.share({ text: text }).then(done, function (e) { if (!e || e.name !== 'AbortError') plain(); });
-  else plain();
-}
-function help(d) {
-  d.appendChild(el('h2', '', 'How saving works'));
-  p(d, SHARED ? 'Each app saves itself here after every change, so each day is saved by its end without a tap. Your last 14 days are kept.' : 'In your app, tap Save my progress, then tap Store a code here.');
-  p(d, 'Putting a save back adds what is in it to the app, and deletes nothing. WordKeeper’s saves hold your notes, so share a copy only with people who may read them.');
-  if (IOS && SHARED) {
-    d.appendChild(el('h2', '', 'An app you used before'));
-    p(d, 'To bring in what you did before you added this app, open that app where you used it, tap Save my progress, then come here and tap Store a code. Once you see everything is here, remove its old picture.');
-  }
-}
-function saves() {
+// Save progress: one code for all the apps, to keep outside this app. The apps save themselves inside it.
+function saving() {
   load(); gather();
-  var d = screen('My saves'), ids = stored();
-  if (!ids.length) p(d, 'Nothing is saved yet. Your apps save themselves here as you use them.');
-  ids.forEach(function (id) {
-    var a = S.apps[id], r = el('div', 'row'), t = el('span'); r.appendChild(pic(id)); t.appendChild(el('b', '', app(id).name)); t.appendChild(el('br'));
-    t.appendChild(document.createTextNode(size(id, a[0]) + 'saved ' + fresh(id))); r.appendChild(t);
-    r.appendChild(btn('btn two', 'All saves', function () { older(id); })); d.appendChild(r);
+  var t = bundle(), text = 'My CIM App progress, ' + new Date().toDateString() + '. To get it back, copy all of this, open the CIM App and tap Restore progress.\n' + t;
+  if (!t) return toast('Nothing to save yet. Use one of the apps first.');
+  copy(text, function () {
+    var d = screen('Your code is copied');
+    p(d, 'It holds your progress from ' + and(stored().map(function (id) { return app(id).name; })) + '.');
+    ol(d, ['Open Notes, or a message to yourself.', 'Hold your finger on the page and tap Paste.']);
+    p(d, 'If you ever lose this app or change your phone, copy it from there and tap Restore progress.');
+    p(d, 'On this phone, your apps save themselves after every change.');
+    if ((S.apps.wordkeeper || []).length) p(d, 'The code holds your WordKeeper notes, so share it only with people who may read them.');
+    end(d, 'Done');
+    if (navigator.share) d.insertBefore(btn('btn wide', 'Send it to Notes or a message', function () { navigator.share({ text: text }).catch(function () {}); }), d.lastChild);
   });
-  if (ids.length) {
-    d.appendChild(btn('btn wide', ids.length > 1 ? 'Put all back' : 'Put it back', function () { put(ids); }));
-    d.appendChild(el('h2', '', 'If you lose this app'));
-    p(d, S.spare === bundle() ? 'Your spare copy is up to date.' : 'These saves live in this app on this phone. Keep a copy in your Notes too, and one paste brings everything back.');
-    d.appendChild(btn('btn two wide', 'Keep a spare copy', spare));
-  }
-  help(d); end(d);
 }
 
 // An app opened inside this one for the first time is empty, even when the person already uses it from its own picture.
@@ -282,8 +269,8 @@ function firstTime(id) {
   var n = app(id).name, d = screen('Do you already use ' + n + '?');
   p(d, 'If you used ' + n + ' before you added this app, bring your ' + (id === 'wordkeeper' ? 'notes' : 'progress') + ' in first.');
   d.appendChild(el('h2', '', 'Yes, bring it in'));
-  ol(d, ['Open ' + n + ' where you used it before: its own picture on your Home Screen, or Safari.', (id === 'spelldaspeech' ? 'Tap My words, then ' : id === 'quest' ? 'Under How to play, tap ' : 'Tap ') + 'Save my progress.', 'Come back here and tap Store a code.']);
-  d.appendChild(btn('btn wide', 'Store a code', function () { close(); store(); }));
+  ol(d, ['Open ' + n + ' where you used it before: its own picture on your Home Screen, or Safari.', (id === 'spelldaspeech' ? 'Tap My words, then ' : id === 'quest' ? 'Under How to play, tap ' : 'Tap ') + 'Save my progress.', 'Come back here and tap Restore progress.']);
+  d.appendChild(btn('btn wide', 'Restore progress', restoring));
   d.appendChild(el('h2', '', 'No, it is new'));
   var o = el('a', 'btn two wide', 'Open ' + n); o.href = app(id).url; o.onclick = function () { try { localStorage.setItem('cim.new.' + id, '1'); } catch (e) {} }; d.appendChild(o);
   end(d);
@@ -336,20 +323,17 @@ function draw() {
   } else if (IOS && OLD) {
     n = el('div', 'card note'); n.appendChild(el('b', '', 'This is now the CIM App, with the tree as its picture'));
     p(n, 'Everything works here already. If you’d like the tree on your Home Screen:');
-    ol(n, (has ? ['Tap Copy my saves below.'] : []).concat(['In Safari, open carrierinspiration.github.io, tap Share, then Add to Home Screen.'], has ? ['Open the CIM App (the tree) and tap Store a code. Check that everything is there.'] : [], ['Remove the old Storehouse picture.']));
-    if (has) n.appendChild(btn('btn wide', 'Copy my saves', function () { load(); gather(); copy(bundle(), function () { toast('Copied. Now add the CIM App, open it and tap Store a code.'); }); }));
+    ol(n, (has ? ['Tap Save progress below.'] : []).concat(['In Safari, open carrierinspiration.github.io, tap Share, then Add to Home Screen.'], has ? ['Open the CIM App (the tree) and tap Restore progress. Check that everything is there.'] : [], ['Remove the old Storehouse picture.']));
     f.appendChild(n);
   }
   function one(id) {
-    var a = S.apps[id] || [], link = SHARED || LOOSE, c = el(link ? 'a' : 'div', 'app'), w = el('div');
+    var a = S.apps[id] || [], c = el('a', 'app'), w = el('div');
     c.id = 'app-' + id; c.appendChild(pic(id));
     w.appendChild(el('b', '', app(id).name)); w.appendChild(el('span', '', app(id).line));
     if (a.length) w.appendChild(el('span', 'ok', 'Saved ' + fresh(id)));
     c.appendChild(w);
-    if (link) {
-      c.href = app(id).url; c.onclick = function (e) { if (isNew(id)) { e.preventDefault(); firstTime(id); } };
-      c.insertAdjacentHTML('beforeend', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 4 8 8-8 8"/></svg>');
-    }
+    c.href = app(id).url; c.onclick = function (e) { if (isNew(id)) { e.preventDefault(); firstTime(id); } };
+    c.insertAdjacentHTML('beforeend', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 4 8 8-8 8"/></svg>');
     return c;
   }
   function soon(x) {
@@ -369,10 +353,10 @@ function draw() {
     here.forEach(function (x) { s.appendChild(typeof x === 'string' ? one(x) : soon(x)); }); L.appendChild(s);
   });
   $('bar').hidden = LOOSE && !has;
-  $('store').disabled = LOOSE; // a code stored in the browser would not be in the Home Screen app
+  $('restore').disabled = LOOSE; // progress put into the browser would not be in the Home Screen app
 }
-$('store').onclick = store;
-$('saves').onclick = saves;
+$('save').onclick = saving;
+$('restore').onclick = restoring;
 document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
 document.addEventListener('visibilitychange', function () { if (!document.hidden) draw(); });
 window.addEventListener('storage', function (e) { if (e.key === KEY) draw(); });
@@ -384,7 +368,7 @@ function arrive() {
   var m = /#saved=([a-z0-9-]+)/.exec(location.hash); if (!m) return;
   try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
   if (!SHARED) return;
-  toast((S.apps[m[1]] || []).length ? app(m[1]).name + ' saved. You can find it in My saves.' : app(m[1]).name + ' has nothing saved yet.');
+  toast((S.apps[m[1]] || []).length ? app(m[1]).name + ' saved in the CIM App.' : app(m[1]).name + ' has nothing saved yet.');
 }
 window.addEventListener('hashchange', arrive);
 arrive();
