@@ -21,6 +21,10 @@ a.app:active{transform:translateY(1px)}
 .app svg{width:22px;height:22px;margin-left:auto;flex:none;fill:none;stroke:#A32A1E;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
 .app>div{flex:1;padding-right:8px;min-width:0}
 #list h2{margin:26px 0 12px}#list section:first-child h2{margin-top:4px}
+.topic{display:flex;align-items:center;justify-content:space-between;min-height:48px;color:inherit;text-decoration:none}
+.topic span{display:flex;align-items:center;flex:none;margin-left:12px;font:600 16px/1.2 Inter,-apple-system,sans-serif;color:#A32A1E;text-decoration:underline;text-underline-offset:4px}
+.topic svg{width:16px;height:16px;margin-left:5px;fill:none;stroke:#A32A1E;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.about{margin:-8px 0 4px;color:#6C5B51}
 .app .later{font-size:16px;font-weight:600}
 .soon{background:none;box-shadow:inset 0 0 0 2px #DDD1BF}
 .card{background:#FCFCFC;border-radius:20px;padding:18px;margin-bottom:16px;box-shadow:0 2px 0 #e2d6c5}

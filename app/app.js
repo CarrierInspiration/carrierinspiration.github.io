@@ -18,10 +18,14 @@ var APPS = {
     wrap: function (o) { return o; },
     count: function (d) { var c = d.conn || {}, n = c.add ? 1 : 0; [d.ticks, d.asked, d.pass, c.del, c.edit, c.ok].forEach(function (x) { n += Object.keys(x || {}).length; }); return n; } }
 };
-// The first screen, by topic. A text is an app in APPS; a pair is one that isn't open yet: add it to APPS and put its id here when it opens.
+// The first screen, by topic: name, what is in it, where its heading goes, what that says, and a line for a topic without apps.
+// In a topic, a text is an app in APPS; a pair is one that isn't open yet: add it to APPS and put its id here when it opens. A third text is a page to open.
 var TOPICS = [
-  ['Education', ['spelldaspeech', ['Living Words', 'Learn to write by hand']]],
-  ['Zambian Disciple Movement', ['wordkeeper', ['Number Your Days', 'Plan your day'], ['Count the Cost', 'Plan your money']]],
+  ['Education', ['spelldaspeech', ['Living Words', 'Learn to write by hand']], '../education/#map', 'See the map'],
+  ['Zambian Disciple Movement', ['wordkeeper', ['Number Your Days', 'Plan your day'], ['Count the Cost', 'Plan your money']], '../disciple-movement/', 'See the map'],
+  ['Project PNEUMA', [], '../pneuma/', 'See the page', 'The coin earned by serving'],
+  ['Clayworks', [['Clay course', 'Learn to work with clay', '../clayworks/learn/']], '../clayworks/', 'See the page'],
+  ['Digital Business Setup', [], '../#business', 'See the page', 'Put a small business online'],
   ['Website', ['quest']] // see SHOW
 ];
 function app(id) { return APPS[id] || { name: id.charAt(0).toUpperCase() + id.slice(1), unit: 'item', where: 'Tap ', count: function () { return -1; } }; }
@@ -319,13 +323,19 @@ function draw() {
     return c;
   }
   function soon(x) {
-    var c = el('div', 'app soon'), w = el('div'), i = el('i', '', x[0].charAt(0)); i.setAttribute('aria-hidden', 'true');
-    c.appendChild(i); w.appendChild(el('b', '', x[0])); w.appendChild(el('span', '', x[1])); w.appendChild(el('span', 'later', 'Coming soon')); c.appendChild(w); return c;
+    var c = el(x[2] ? 'a' : 'div', x[2] ? 'app' : 'app soon'), w = el('div'), i = el('i', '', x[0].charAt(0)); i.setAttribute('aria-hidden', 'true');
+    c.appendChild(i); w.appendChild(el('b', '', x[0])); w.appendChild(el('span', '', x[1])); if (!x[2]) w.appendChild(el('span', 'later', 'Coming soon')); c.appendChild(w);
+    if (x[2]) { c.href = x[2]; c.insertAdjacentHTML('beforeend', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 4 8 8-8 8"/></svg>'); }
+    return c;
   }
   TOPICS.forEach(function (t) {
     var here = t[1].filter(function (x) { return typeof x !== 'string' || APPS[x].shown || SHOW[x] || (S.apps[x] || []).length; });
-    if (!here.length) return;
-    var s = el('section'); s.appendChild(el('h2', '', t[0]));
+    if (!here.length && !t[4]) return;
+    var s = el('section'), h = el('h2'), k; s.appendChild(h);
+    if (t[2]) {
+      k = el('a', 'topic', t[0]); k.href = t[2]; k.insertAdjacentHTML('beforeend', '<span>' + t[3] + '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 4 8 8-8 8"/></svg></span>'); h.appendChild(k);
+    } else h.textContent = t[0];
+    if (t[4]) s.appendChild(el('p', 'about', t[4]));
     here.forEach(function (x) { s.appendChild(typeof x === 'string' ? one(x) : soon(x)); }); L.appendChild(s);
   });
   $('bar').hidden = LOOSE && !has;
