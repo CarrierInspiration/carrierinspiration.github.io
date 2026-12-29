@@ -207,7 +207,7 @@ function size(c, part) { var z = Math.floor(Math.min(window.innerWidth * .84, 35
 // one note, close up: to read and to edit. Deleting and keeping belong to the review only.
 function look(n, after) {
   var done = after || close, s = screen('look');
-  function edit() { write(n, function () { look(n, after); }); }
+  function edit() { write(n, function () { look(n, after); }, done); }
   hush();
   bar(s, '', btn('btn', 'Back', done), btn('btn yellow', 'Edit', edit));
   var c = note(n, 'div', true); size(c, .62); c.classList.add('grow'); s.appendChild(c);
@@ -215,24 +215,32 @@ function look(n, after) {
   keys = function (e) { if (e.key === 'Escape') done(); };
 }
 
-function write(old, after) {
-  var t = today(), done = after || close, s = screen(), box = el('textarea', 'words');
+// after: where Save and Cancel go. away: where a tap outside the note goes, which also saves.
+function write(old, after, away) {
+  var t = today(), done = after || close, s = screen('writing'), box = el('textarea', 'words');
   var n = old || { day: t, due: t, n: (S.made[t] || 0) + 1 };
   if (!old) S.made[t] = n.n; // so the note already reads "3 of 3" while it is written
   box.maxLength = 600; box.value = old ? old.text : ''; box.placeholder = 'Write it down…'; box.setAttribute('aria-label', 'Your note');
   function out() { if (!old) S.made[t]--; done(); }
   bar(s, old ? 'Your note' : 'New note', btn('btn', 'Cancel', out), btn('btn green', 'Save', function () {
+    if (box.value.trim()) store(done); else box.focus();
+  }));
+  function store(go) {
     var text = box.value.trim();
-    if (!text) { box.focus(); return; }
-    if (old) { old.text = text; save(); done(); return; }
+    if (old) { old.text = text; save(); go(); return; }
     var now = today(); // the day may have turned while writing
     if (now !== t) { S.made[t]--; n = { day: now, due: now, n: (S.made[now] || 0) + 1 }; S.made[now] = n.n; }
     n.id = Date.now().toString(36) + Math.random().toString(36).slice(2, 7); n.text = text;
     S.notes.push(n);
     if (!save()) { S.notes.pop(); S.made[n.day]--; t = n.day; S.made[t]++; return; }
-    done(); $('board').scrollTop = 1e6;
-  }));
+    go(); $('board').scrollTop = 1e6;
+  }
   var c = note(n, 'div', true, box); size(c, .46); s.appendChild(c); s.scrollTop = 0;
+  s.appendChild(el('p', 'say', 'Tap anywhere outside the note to save it.'));
+  s.onclick = function (e) {
+    for (var x = e.target; x && x !== s; x = x.parentNode) if (x === c || x.tagName === 'BUTTON') return;
+    if (box.value.trim()) store(away || done); else if (old) (away || done)(); else out();
+  };
   keys = function (e) { if (e.key === 'Escape') out(); };
   box.focus();
 }

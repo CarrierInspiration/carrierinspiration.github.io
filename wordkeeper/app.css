@@ -64,6 +64,7 @@ textarea::placeholder{color:#1d1b2e;opacity:.6}
 .bar b{font:23px/1.1 Hand,"Chalkboard SE",cursive;text-align:center;padding:0 6px}
 .grow{animation:grow .18s ease-out}@keyframes grow{from{transform:scale(.45);opacity:.4}}
 .look{background:rgba(29,27,46,.72)}
+.writing,.look{cursor:pointer}
 .reviewing{overflow:hidden}
 #card{will-change:transform;touch-action:none;position:relative}
 #card .stamp{position:absolute;top:42%;left:10%;right:10%;text-align:center;background:#fff;border:3px solid #1d1b2e;border-radius:12px;font-weight:800;font-size:20px;padding:6px;opacity:0;pointer-events:none}
