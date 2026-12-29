@@ -87,7 +87,8 @@ function hush() { clearTimeout(timer); $('toast').className = ''; }
 function note(n, tag, big, words) {
   var c = el(tag, 'note' + (big ? ' big' : '')), a = el('div', 'row'), b = el('div', 'row');
   c.style.background = COLOR[wd(n.day)];
-  a.appendChild(el('span', '', short(n.day) + ', ' + n.day.slice(0, 4)));
+  var when = el('span', 'when', short(n.day)); when.appendChild(el('span', 'year', ', ' + n.day.slice(0, 4)));
+  a.appendChild(when);
   var mo = date(n.day).getMonth(), k = btn('symbtn', null, function (e) { e.stopPropagation(); monthKey(mo); });
   k.setAttribute('aria-label', MONTH[mo] + '. What the symbols mean'); k.appendChild(sym(mo)); a.appendChild(k);
   b.appendChild(el('span', '', LETTER[wd(n.day)]));
@@ -123,12 +124,40 @@ function monthKey(m) {
 }
 
 // ---- main screen
+// Large for 1 to 3 notes, medium up to 6, small up to 12, and past 12 the board scrolls.
+// Each is as big as the screen allows, so three across are smaller than two.
+function fit(count) {
+  var b = $('board'), hold = count <= 2 ? 2 : count === 3 ? 3 : count <= 6 ? 6 : 12, size = 0, cols = 1;
+  b.style.paddingLeft = b.style.paddingRight = '';
+  if (!count) return;
+  var W = b.clientWidth - 12, H = b.clientHeight - 7;
+  for (var c = 1; c <= hold; c++) {
+    var z = Math.floor(Math.min(W / c, H / Math.ceil(hold / c)));
+    if (z > size) { size = z; cols = c; }
+  }
+  if (count === 1) cols = 1;
+  b.style.paddingLeft = b.style.paddingRight = Math.floor((b.clientWidth - cols * size) / 2) + 'px';
+  b.className = (size < 80 ? 'little tiny' : size < 112 ? 'little' : '') + (count <= 3 ? ' few' : '');
+  function px(part, low, high) { return Math.max(low, Math.min(high, size * part)).toFixed(1) + 'px'; }
+  [].forEach.call(b.querySelectorAll('.slot'), function (x) {
+    x.style.width = size + 'px'; x.style.padding = (size < 100 ? 2 : 5) + 'px';
+    var n = x.querySelector('.note'), m = x.querySelector('.sym');
+    n.style.padding = px(.04, 2, 8) + ' ' + px(.05, 3, 9);
+    n.querySelector('.words').style.fontSize = px(.135, 10.5, 25);
+    [].forEach.call(n.querySelectorAll('.row'), function (y) { y.style.fontSize = px(.088, 8, 14); });
+    m.style.width = m.style.height = px(.17, 13, 30);
+  });
+  // whole lines only, so no half line sits on top of the day letters
+  var w = b.querySelector('.words'), line = parseFloat(w.style.fontSize) * 1.1, room = Math.floor((w.clientHeight - 1) / line) * line;
+  [].forEach.call(b.querySelectorAll('.words'), function (x) { x.style.lineHeight = line + 'px'; x.style.padding = '1px 0 0'; x.style.maxHeight = room + 1 + 'px'; });
+}
 function draw() {
   var t = today(), list = open(t), board = $('board');
   $('today').textContent = long(t);
   board.textContent = '';
   if (!list.length) board.appendChild(el('div', 'empty', S.made[t] ? 'Every note is reviewed. Add another when something comes up.' : 'What did you say you would do today? Tap Add note and write it down.'));
   list.forEach(function (n) { board.appendChild(slot(n)); });
+  fit(list.length);
   $('review').textContent = list.length ? 'Review (' + list.length + ')' : 'Review';
   $('help').textContent = needsHome() ? 'Keep your notes safe: add to Home Screen' : 'How it works';
   calendar();
@@ -407,7 +436,7 @@ function wake() { // a new day may have started while the app was in the backgro
   if (t !== lastDay) { lastDay = t; anchor = t; if (!$('layer').firstChild) draw(); }
 }
 document.addEventListener('visibilitychange', wake); window.addEventListener('focus', wake); setInterval(wake, 30000);
-window.addEventListener('resize', function () { if (!$('layer').firstChild) calendar(); });
+window.addEventListener('resize', function () { if (!$('layer').firstChild) draw(); });
 window.addEventListener('storage', function (e) { if (e.key === KEY && !$('layer').firstChild) { S = load(); draw(); } });
 draw();
 if (broken) toast('This browser is not saving notes. Turn off Private Browsing.');
