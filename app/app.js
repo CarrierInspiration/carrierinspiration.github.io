@@ -198,7 +198,7 @@ function store() {
   asking = true;
   navigator.clipboard.readText().then(function (t) {
     asking = false;
-    var got = find(t); if (got.length) toast(keep(got)); else pasteBox('What you last copied isn’t a save code. Open your app, tap Save my code, and come back. Or paste a code here.');
+    var got = find(t); if (got.length) toast(keep(got)); else pasteBox('What you last copied isn’t a save code. Open your app, tap Save my progress, and come back. Or paste a code here.');
   }, function () { asking = false; pasteBox(); });
 }
 // Where the storage is shared: read each app's progress without any copying.
@@ -251,11 +251,11 @@ function spare() {
 }
 function help(d) {
   d.appendChild(el('h2', '', 'How saving works'));
-  p(d, SHARED ? 'Each app saves itself here after every change, so each day is saved by its end without a tap. Your last 14 days are kept.' : 'Copy the code in your app with Save my code, then tap Store a code here.');
+  p(d, SHARED ? 'Each app saves itself here after every change, so each day is saved by its end without a tap. Your last 14 days are kept.' : 'In your app, tap Save my progress, then tap Store a code here.');
   p(d, 'Putting a save back adds what is in it to the app, and deletes nothing. WordKeeper’s saves hold your notes, so share a copy only with people who may read them.');
   if (IOS && SHARED) {
     d.appendChild(el('h2', '', 'An app you used before'));
-    p(d, 'To bring in what you did before you added this app, open that app where you used it, tap Save my code, then come here and tap Store a code. Once you see everything is here, remove its old picture.');
+    p(d, 'To bring in what you did before you added this app, open that app where you used it, tap Save my progress, then come here and tap Store a code. Once you see everything is here, remove its old picture.');
   }
 }
 function saves() {
@@ -282,7 +282,7 @@ function firstTime(id) {
   var n = app(id).name, d = screen('Do you already use ' + n + '?');
   p(d, 'If you used ' + n + ' before you added this app, bring your ' + (id === 'wordkeeper' ? 'notes' : 'progress') + ' in first.');
   d.appendChild(el('h2', '', 'Yes, bring it in'));
-  ol(d, ['Open ' + n + ' where you used it before: its own picture on your Home Screen, or Safari.', (id === 'spelldaspeech' ? 'Tap My words, then ' : id === 'quest' ? 'Under How to play, tap ' : 'Tap ') + 'Save my code.', 'Come back here and tap Store a code.']);
+  ol(d, ['Open ' + n + ' where you used it before: its own picture on your Home Screen, or Safari.', (id === 'spelldaspeech' ? 'Tap My words, then ' : id === 'quest' ? 'Under How to play, tap ' : 'Tap ') + 'Save my progress.', 'Come back here and tap Store a code.']);
   d.appendChild(btn('btn wide', 'Store a code', function () { close(); store(); }));
   d.appendChild(el('h2', '', 'No, it is new'));
   var o = el('a', 'btn two wide', 'Open ' + n); o.href = app(id).url; o.onclick = function () { try { localStorage.setItem('cim.new.' + id, '1'); } catch (e) {} }; d.appendChild(o);
@@ -377,14 +377,14 @@ document.addEventListener('keydown', function (e) { if (e.key === 'Escape') clos
 document.addEventListener('visibilitychange', function () { if (!document.hidden) draw(); });
 window.addEventListener('storage', function (e) { if (e.key === KEY) draw(); });
 window.addEventListener('pageshow', function (e) { if (e.persisted) arrive(); });
-// An app's Save my code comes here with #saved=<app>.
+// An app's Save my progress comes here with #saved=<app>.
 function arrive() {
   draw();
   if (location.hash === '#get') { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} window.scrollTo(0, 0); return; }
   var m = /#saved=([a-z0-9-]+)/.exec(location.hash); if (!m) return;
   try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
   if (!SHARED) return;
-  toast((S.apps[m[1]] || []).length ? app(m[1]).name + ' saved' : app(m[1]).name + ' has nothing saved yet.');
+  toast((S.apps[m[1]] || []).length ? app(m[1]).name + ' saved. You can find it in My saves.' : app(m[1]).name + ' has nothing saved yet.');
 }
 window.addEventListener('hashchange', arrive);
 arrive();

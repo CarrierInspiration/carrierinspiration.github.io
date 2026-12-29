@@ -263,7 +263,7 @@ function keepCode() {
   // where Storehouse shares this storage it reads the notes itself; anywhere else the code has to be copied
   if (SaveCode.inside('wordkeeper')) { if (save()) SaveCode.go('wordkeeper'); return; }
   var c = SaveCode.pack('wordkeeper', { wordkeeper: 1, notes: S.notes, made: S.made });
-  SaveCode.copy(c, function () { toast('Copied. Now open the Carrier Inspiration app (the tree) and tap Store a code.'); }, function () {
+  SaveCode.copy(c, function () { toast('Copied. To finish saving, open the Carrier Inspiration app (the tree) and tap Store a code.'); }, function () {
     help(); var b = $('paste'); b.value = c; b.scrollIntoView(); b.focus(); b.setSelectionRange(0, c.length);
     toast('Hold the text in the box and tap Copy.');
   });
@@ -559,18 +559,17 @@ function help() {
     h('First, get the app');
     p('It is free, and WordKeeper is inside it. The next page shows you what to tap.');
     var get = el('a', 'btn', 'Get the app'); get.href = '../app/#get'; get.style.cssText = 'display:block;text-align:center;text-decoration:none;color:inherit;margin:14px 0'; s.appendChild(get);
-    if (apple()) p('This matters because Safari can clear a website’s notes after about a week without a visit. The app keeps them, and works without internet. If you already wrote notes here, tap Save my code first, then tap Store a code in the app.');
+    if (apple()) p('This matters because Safari can clear a website’s notes after about a week without a visit. The app keeps them, and works without internet. If you already wrote notes here, tap Save my progress first, then tap Store a code in the app.');
   }
   h('Each day');
   ol(['In the morning, open it and look at your day.', 'All day, tap Add note when something happens or you say you will do something.', 'In the evening, tap Review. Put each note in your schedule and swipe right to delete it, or swipe left and choose the day it matters.']);
   p('A note you haven’t reviewed stays on the board until you do. “2 of 5” means the second of five notes made that day.');
   h('Keep a copy');
   p(SaveCode.inside('wordkeeper') ? 'WordKeeper saves itself in the Carrier Inspiration app after every change. You don’t need to tap anything.' : 'Open WordKeeper in the Carrier Inspiration app and it saves itself after every change.');
-  p('Your notes stay on this phone only. Tap Save my code, then store the code in the Carrier Inspiration app. If WordKeeper is ever removed, or you change phones, copy the code from there and tap Put my notes back.');
-  p('The code holds your notes, so share it only with someone who may read them. It is a copy of this moment, so save a new one now and then.');
+  p(SaveCode.inside('wordkeeper') ? 'Your saves are in the app under My saves, on this phone only. In case you ever lose or change your phone, tap Keep a spare copy there. It holds your notes, so share it only with someone who may read them.' : 'To bring the notes from here into that app, tap Save my progress, then tap Store a code in the app. What you copy holds your notes, so share it only with someone who may read them.');
   var box = el('textarea'); box.id = 'paste'; box.placeholder = 'If the button can’t paste by itself, paste your code here'; box.setAttribute('aria-label', 'Save code');
   var w = el('div', 'two');
-  w.appendChild(btn('btn yellow', 'Save my code', keepCode));
+  w.appendChild(btn('btn yellow', 'Save my progress', keepCode));
   w.appendChild(btn('btn blue', 'Put my notes back', putBack));
   s.appendChild(box); s.appendChild(w);
   h('Colors show the day it was made');
