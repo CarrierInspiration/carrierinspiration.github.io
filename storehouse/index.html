@@ -3,36 +3,59 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Storehouse</title>
-<meta name="description" content="Keeps the save codes from your Carrier Inspiration Ministries apps, and puts them back.">
-<meta name="author" content="Carrier Inspiration Ministries">
-<meta name="theme-color" content="#fff6e0">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Storehouse">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="icon" type="image/png" href="icon-192.png">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
-<!-- On an iPhone the whole site is this app's area, so the other apps open inside it and share its storage. -->
-<link rel="manifest" href="house.webmanifest">
-<script>if(!/iPhone|iPad|iPod/.test(navigator.userAgent)&&!(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1))document.querySelector('link[rel=manifest]').href='manifest.webmanifest'</script>
-<link rel="stylesheet" href="app.css">
+<title>Carrier Inspiration Ministries app</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#F4EFE8">
+<link rel="icon" type="image/png" href="../app/icon-192.png">
+<link rel="apple-touch-icon" href="../app/apple-touch-icon.png">
+<link rel="stylesheet" href="../app/app.css">
 </head>
 <body>
+<!-- Storehouse became the Carrier Inspiration Ministries app (/app/) on December 29, 2026. This page passes people on. An iPhone copy that was added
+     with the first, narrow Storehouse can't reach /app/ in its own storage, so it shows how to bring its codes along instead. -->
 <main id="main">
-  <header><h1>Storehouse</h1><button id="help" class="plain">How it works</button></header>
-  <div id="first"></div>
-  <div id="list"></div>
-  <div id="spare"></div>
-  <p class="verse">“Joseph laid up grain as the sand of the sea.” Genesis 41:49</p>
+  <header><img src="../app/icon-192.png" alt=""><h1>Carrier Inspiration <small>Ministries</small></h1></header>
+  <div class="card note" id="move" hidden>
+    <b>Storehouse is now the Carrier Inspiration app</b>
+    <ol>
+      <li id="s1">Tap Copy my codes below.</li>
+      <li>In Safari, open carrierinspiration.github.io, tap Share, then Add to Home Screen.</li>
+      <li id="s2">Open the tree on your Home Screen and tap Store a code. Check that everything is there.</li>
+      <li>Remove this old Storehouse picture.</li>
+    </ol>
+    <button id="copy" class="btn wide">Copy my codes</button>
+    <p id="done" role="status"></p>
+    <textarea id="text" readonly hidden aria-label="Your codes"></textarea>
+  </div>
+  <p id="wait" hidden>Connect to the internet once, then open this again. <a href="../app/">Open the app</a></p>
 </main>
-<div id="bar">
-  <button id="store" class="btn yellow"></button>
-  <button id="put" class="btn green">Put all back</button>
-</div>
-<div id="layer"></div>
-<div id="toast" role="status"></div>
-<noscript>Storehouse needs JavaScript turned on.</noscript>
-<script src="app.js"></script>
+<noscript><a href="../app/">Open the Carrier Inspiration app</a></noscript>
+<script>
+(function () {
+  function $(i) { return document.getElementById(i); }
+  var n = navigator, alone = n.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches), house = /[?&]home=1/.test(location.search);
+  try { house = house || sessionStorage.getItem('cim.house') === '1'; } catch (e) {}
+  var ios = /iPhone|iPad|iPod/.test(n.userAgent) || (n.platform === 'MacIntel' && n.maxTouchPoints > 1) || (/Mac/.test(n.platform) && !/Chrome|Firefox/.test(n.userAgent));
+  if (!(ios && alone && !house)) {
+    var go = function () { location.replace('../app/' + location.search + location.hash); }, to = new URL('../app/', location).href;
+    var net = function () { fetch(to, { cache: 'no-cache' }).then(function (r) { if (r.ok) go(); else $('wait').hidden = false; }, function () { $('wait').hidden = false; }); };
+    if (window.caches) caches.match(to).then(function (hit) { if (hit) go(); else net(); }, net); else net();
+    return;
+  }
+  var codes = [];
+  try { var a = JSON.parse(localStorage.getItem('storehouse.v1') || '{}').apps || {}; codes = Object.keys(a).filter(function (k) { return a[k].length; }).map(function (k) { return a[k][0].code; }); } catch (e) {}
+  codes.sort(function (a, b) { return a.slice(0, 4) < b.slice(0, 4) ? 1 : -1; }); // SpelldaSpeech's own kind first
+  $('move').hidden = false;
+  if (!codes.length) { ['s1', 's2', 'copy'].forEach(function (i) { $(i).parentNode.removeChild($(i)); }); return; }
+  $('copy').onclick = function () {
+    var t = $('text'), ok = false; t.value = codes.join('\n'); t.hidden = false; t.focus(); t.setSelectionRange(0, t.value.length);
+    try { ok = document.execCommand('copy'); } catch (e) {}
+    function yes() { t.hidden = true; $('done').textContent = 'Copied. Now add the tree, open it and tap Store a code.'; }
+    function no() { $('done').textContent = 'Hold the text below, tap Select All, then Copy.'; }
+    if (ok) yes(); else if (n.clipboard && n.clipboard.writeText) n.clipboard.writeText(t.value).then(yes, no); else no();
+  };
+})();
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { scope: './', updateViaCache: 'none' }).catch(function () {});
+</script>
 </body>
 </html>

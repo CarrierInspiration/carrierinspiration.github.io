@@ -1,32 +1,23 @@
-// Opens from the phone's saved copy, then fetches a newer one for next time.
-// Raise the number in CACHE with every change, so phones notice it.
-// Other apps on this website keep their own caches, so only "storehouse-" ones are touched.
-const CACHE = 'storehouse-v3';
-const FILES = ['./', 'app.css', 'app.js', 'hand.woff2', 'manifest.webmanifest', 'house.webmanifest', 'icon-192.png', 'apple-touch-icon.png', 'wordkeeper.png', 'spelldaspeech.png', 'quest.png'];
+// Storehouse became /app/. This replaces its old saved files, once, with the page that passes people on.
+const CACHE = 'storehouse-v4';
+const FILES = ['./', '../app/app.css', '../app/icon-192.png'];
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE)
-    .then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'no-cache' }))))
-    .then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'no-cache' })))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks => {
-    const first = ks.indexOf('storehouse-v1') >= 0; // the first version had no house.webmanifest: show the new page before it is put on a Home Screen
-    return Promise.all(ks.filter(k => k.indexOf('storehouse-') === 0 && k !== CACHE).map(k => caches.delete(k)))
+    const old = ks.filter(k => k.indexOf('storehouse-') === 0 && k !== CACHE);
+    return Promise.all(old.map(k => caches.delete(k)))
       .then(() => self.clients.claim())
-      .then(() => first ? self.clients.matchAll({ type: 'window' }).then(cs => Promise.all(cs.map(c => c.navigate(c.url).catch(() => {})))) : 0);
+      .then(() => old.length ? self.clients.matchAll({ type: 'window' }) : [])
+      .then(cs => { cs.forEach(c => { c.navigate(c.url).catch(() => {}); }); }); // not waited for: the page's own load waits for this to end
   }));
 });
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;
   const page = url.pathname.replace(/index\.html$/, '') === new URL('./', location).pathname;
-  if (e.request.mode === 'navigate' && !page) return; // another file opened by itself must not replace the start page
-  const key = page ? './' : e.request;
-  const fresh = fetch(e.request.url, { cache: 'no-cache' }).then(r => {
-    if (!r.ok) return r;
-    const copy = r.clone();
-    return caches.open(CACHE).then(c => c.put(key, copy)).then(() => r);
-  });
-  e.waitUntil(fresh.catch(() => {}));
-  e.respondWith(caches.open(CACHE).then(c => c.match(key)).then(hit => hit || fresh));
+  if (e.request.mode === 'navigate' && !page) return;
+  if (!page && url.pathname !== new URL('../app/app.css', location).pathname && url.pathname !== new URL('../app/icon-192.png', location).pathname) return;
+  e.respondWith(fetch(e.request.url, { cache: 'no-cache' }).then(r => r.ok ? r : Promise.reject()).catch(() => caches.open(CACHE).then(c => c.match(page ? './' : url.href)).then(h => h || Response.error())));
 });

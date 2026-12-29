@@ -1,0 +1,16 @@
+{
+  "id": "/app/",
+  "name": "Carrier Inspiration Ministries",
+  "short_name": "Carrier Inspiration",
+  "description": "SpelldaSpeech, WordKeeper and more, in one app that saves by itself.",
+  "start_url": "/app/?home=2",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#F4EFE8",
+  "theme_color": "#F4EFE8",
+  "icons": [
+    {"src": "/app/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "/app/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "/app/icon-mask.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}

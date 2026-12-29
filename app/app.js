@@ -1,4 +1,5 @@
-// Storehouse. Keeps the save codes of the ministry's apps in this phone's own storage; nothing is sent anywhere.
+// The Carrier Inspiration Ministries app: opens the ministry's apps and keeps their saves in this phone's own storage; nothing is sent anywhere.
+// Its saving part was first an app named Storehouse, so its storage key and the shared code keep that name.
 // Kept to plain JavaScript that iPhones from about iOS 11 can run. How a code is built: ../savecode.js in the project folder.
 (function () {
 'use strict';
@@ -7,16 +8,18 @@ var many = function (n, one) { return n + ' ' + one + (n === 1 ? '' : 's'); };
 // key: where the app keeps its progress, read directly on phones where the apps share storage. shown: listed before anything is stored.
 // wrap: from that storage to a code's data. count: how much is in a save, 0 for nothing. where: the button in the app.
 var APPS = {
-  spelldaspeech: { name: 'SpelldaSpeech', url: '../spelldaspeech/', key: 'spelldaspeech.progress.v1', shown: true, unit: 'word', where: 'Tap My words, then ',
+  spelldaspeech: { name: 'SpelldaSpeech', url: '../spelldaspeech/', key: 'spelldaspeech.progress.v1', shown: true, line: 'It all starts with one word, the Word of God', unit: 'word', where: 'Tap My words, then ',
     wrap: function (o) { return { known: o.known || [], own: o.own || [] }; },
     count: function (d) { var s = {}; (d.known || []).concat(d.own || []).forEach(function (w) { s[String(w).toLowerCase()] = 1; }); return Object.keys(s).length; } },
-  wordkeeper: { name: 'WordKeeper', url: '../wordkeeper/', key: 'wordkeeper.v1', shown: true, unit: 'note', where: 'On the first screen, or in How it works, tap ',
+  wordkeeper: { name: 'WordKeeper', url: '../wordkeeper/', key: 'wordkeeper.v1', shown: true, line: 'Keep your word', unit: 'note', where: 'On the first screen, or in How it works, tap ',
     wrap: function (o) { return { wordkeeper: 1, notes: o.notes || [], made: o.made || {} }; },
     count: function (d) { return (d.notes || []).length; } },
-  quest: { name: 'Website Quest', url: '../quest/', key: 'website-quest-v1', shown: false, unit: 'answer', where: 'At the top, or under How to play, tap ',
+  quest: { name: 'Website Quest', url: '../quest/', key: 'website-quest-v1', shown: false, line: 'Build the ministry website', unit: 'answer', where: 'At the top, or under How to play, tap ',
     wrap: function (o) { return o; },
     count: function (d) { var c = d.conn || {}, n = c.add ? 1 : 0; [d.ticks, d.asked, d.pass, c.del, c.edit, c.ok].forEach(function (x) { n += Object.keys(x || {}).length; }); return n; } }
 };
+// Not built yet. When one opens, move it to APPS.
+var SOON = [['Numbered Days', 'Plan your day'], ['Count the Cost', 'Plan your money']];
 function app(id) { return APPS[id] || { name: id.charAt(0).toUpperCase() + id.slice(1), unit: 'item', where: 'Tap ', count: function () { return -1; } }; }
 
 var SaveCode = {
@@ -85,12 +88,16 @@ function bundle() {
   c.sort(function (a, b) { return a.slice(0, 4) < b.slice(0, 4) ? 1 : -1; }); // SDS1 first
   return c.join('\n');
 }
-// SHARED: the apps' storage can be read here. True on Android, and on an iPhone inside a Storehouse that was added with house.webmanifest.
-// Its first address then ends in ?home=1; an older Home Screen copy lacks that, and its links would leave for a Safari sheet with other storage.
+// SHARED: the apps' storage can be read here. True on Android and computers, and on an iPhone inside this app's Home Screen copy, which covers the
+// whole site. Its first address ends in ?home=2 (?home=1: a Storehouse that was added on December 29, with the old picture).
 function installed() { return navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches); }
 function apple() { return /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) || (/Mac/.test(navigator.platform) && !/Chrome|Firefox/.test(navigator.userAgent) && installed()); }
-var IOS = apple(), LOOSE = IOS && !installed(), HOUSE = false; // LOOSE: open in the browser, not from the Home Screen
-if (IOS && !LOOSE) try { if (/[?&]home=1/.test(location.search)) sessionStorage.setItem('cim.house', '1'); HOUSE = sessionStorage.getItem('cim.house') === '1'; } catch (e) {}
+var IOS = apple(), LOOSE = IOS && !installed(), HOUSE = false, OLD = false; // LOOSE: open in the browser, not from the Home Screen
+if (installed()) try {
+  var from = /[?&]home=([12])/.exec(location.search); if (from) sessionStorage.setItem('cim.house', '1');
+  if (from && from[1] === '1') sessionStorage.setItem('cim.old', '1');
+  HOUSE = sessionStorage.getItem('cim.house') === '1'; OLD = sessionStorage.getItem('cim.old') === '1';
+} catch (e) {}
 var SHARED = !IOS || HOUSE;
 function waiting(id) { try { return localStorage.getItem('cim.put.' + id) !== null; } catch (e) { return false; } }
 // Stores each app that changed, without being asked.
@@ -118,7 +125,7 @@ function keep(list) {
   var there = into.length && leave(into.map(function (x) { return x.id; }), into.map(function (x) { return x.code; }));
   draw();
   function and(a) { return a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1] : a[0]; }
-  return done.length ? and(done) + ' stored' + (there ? '. Tap Open and it is all there.' : '') : and(empty) + (empty.length > 1 ? ' have' : ' has') + ' nothing saved yet, so nothing was changed here.';
+  return done.length ? and(done) + ' stored' + (there ? '. Open it and it is all there.' : '') : and(empty) + (empty.length > 1 ? ' have' : ' has') + ' nothing saved yet, so nothing was changed here.';
 }
 
 // ---- small helpers
@@ -158,7 +165,7 @@ function screen(title) {
   return d;
 }
 function close() { $('layer').textContent = ''; document.body.style.overflow = ''; if (back && document.contains(back)) back.focus(); }
-function end(d, text) { d.appendChild(btn('btn wide', text || 'Back', close)); }
+function end(d, text) { d.appendChild(btn('btn two wide', text || 'Back', close)); }
 function p(d, t) { d.appendChild(el('p', '', t)); }
 function ol(d, a) { var o = el('ol'); a.forEach(function (x) { o.appendChild(el('li', '', x)); }); d.appendChild(o); }
 function byHand(text) {
@@ -189,7 +196,7 @@ function hand(ids, codes) {
   if (!leave(ids, codes)) { return toast('This phone did not save that. Free some space, then try again.'); }
   var d = screen(ids.length > 1 ? 'Every app is ready' : app(ids[0]).name + ' is ready');
   p(d, 'Open ' + (ids.length > 1 ? 'each app' : 'it') + ' and your progress is there again.');
-  ids.forEach(function (id) { var r = el('div', 'row'); r.appendChild(pic(id)); r.appendChild(el('span', '', app(id).name)); if (app(id).url) { var a = el('a', 'btn blue', 'Open'); a.href = app(id).url; r.appendChild(a); } d.appendChild(r); });
+  ids.forEach(function (id) { var r = el('div', 'row'); r.appendChild(pic(id)); r.appendChild(el('span', '', app(id).name)); if (app(id).url) { var a = el('a', 'btn', 'Open'); a.href = app(id).url; r.appendChild(a); } d.appendChild(r); });
   end(d, 'Done');
 }
 function steps(ids) {
@@ -213,100 +220,102 @@ function older(id) {
   p(d, SHARED ? 'Tap Put back on any save. It adds what is in it to the app, and deletes nothing.' : 'The newest one is used first. To go back to an older one, tap Use this.');
   S.apps[id].forEach(function (s, i) {
     var r = el('div', 'row'); r.appendChild(el('span', '', size(id, s) + when(s.at)));
-    if (SHARED) r.appendChild(btn('btn', 'Put back', function () { hand([id], [s.code]); }));
-    else if (i) r.appendChild(btn('btn', 'Use this', function () { S.apps[id].splice(i, 1); S.apps[id].unshift(s); save(); draw(); close(); toast('That save is first now. Tap Copy code to use it.'); }));
+    if (SHARED) r.appendChild(btn('btn two', 'Put back', function () { hand([id], [s.code]); }));
+    else if (i) r.appendChild(btn('btn', 'Use this', function () { S.apps[id].splice(i, 1); S.apps[id].unshift(s); save(); draw(); close(); toast('That save is first now. In My saves, tap Put it back to use it.'); }));
     else r.appendChild(el('b', '', 'In use'));
     d.appendChild(r);
   });
   end(d);
 }
 function spare() {
-  var t = bundle(), text = 'My Storehouse save codes, ' + new Date().toDateString() + '. To put them back, copy all of this, open Storehouse and tap Store a code.\n' + t;
+  var t = bundle(), text = 'My Carrier Inspiration save codes, ' + new Date().toDateString() + '. To put them back, copy all of this, open the Carrier Inspiration app and tap Store a code.\n' + t;
   function done() { S.spare = t; save(); draw(); }
   function plain() { copy(text, function () { done(); toast('Copied. Paste it into your Notes, or a message to yourself.'); }); }
   if (navigator.share) navigator.share({ text: text }).then(done, function (e) { if (!e || e.name !== 'AbortError') plain(); });
   else plain();
 }
-function help() {
-  var d = screen('How it works');
-  if (!SHARED) {
-    d.appendChild(el('h2', '', 'To save')); ol(d, ['In your app, tap Save my code.', 'Open Storehouse and tap Store a code. If a small Paste button shows, tap it.']);
-    d.appendChild(el('h2', '', 'To put it back')); ol(d, ['Here, tap Put all back.', 'Open each app and tap Put my progress back. If a small Paste button shows, tap it.']);
-    p(d, 'An iPhone keeps every app’s storage locked away from the others, so the code travels by copying. One copy carries the codes for all your apps.');
-  } else {
-    d.appendChild(el('h2', '', 'To save')); p(d, IOS ? 'Tap Open to use an app inside Storehouse. It saves itself here after every change, so each day is saved by its end without a tap. Save my code does it right away and brings you back here.' : 'Your apps save themselves here after every change, so each day is saved by its end without a tap. Save my code does it right away and brings you here.');
-    d.appendChild(el('h2', '', 'To put it back')); p(d, 'Tap Put all back, then tap Open beside the app.');
-    if (IOS) {
-      d.appendChild(el('h2', '', 'Apps with their own picture'));
-      p(d, 'An app opened from its own picture on your Home Screen keeps separate progress, which Storehouse can’t see and can’t save by itself. To bring it in, tap Save my code there, come here and tap Store a code. Then use the app from inside Storehouse, and remove the old picture once you see everything is here. Writing in both would give you two separate copies.');
-    }
+function help(d) {
+  d.appendChild(el('h2', '', 'How saving works'));
+  p(d, SHARED ? 'Each app saves itself here after every change, so each day is saved by its end without a tap. Your last 14 days are kept.' : 'Copy the code in your app with Save my code, then tap Store a code here.');
+  p(d, 'Putting a save back adds what is in it to the app, and deletes nothing. WordKeeper’s saves hold your notes, so share a copy only with people who may read them.');
+  if (IOS && SHARED) {
+    d.appendChild(el('h2', '', 'An app with its own picture'));
+    p(d, 'An app you added to your Home Screen by itself keeps separate progress, which this app can’t see. To bring it in, open it there, tap Save my code, then come here and tap Store a code. Once you see everything is here, remove the old picture.');
   }
-  d.appendChild(el('h2', '', 'If Storehouse is removed'));
-  p(d, 'The codes in it go too. Tap Keep a spare copy and save it in your Notes or a message to yourself. Copying that text and tapping Store a code brings every app back.');
-  d.appendChild(el('h2', '', 'Good to know'));
-  p(d, (SHARED ? '' : 'A code holds your progress up to the moment you saved it, so save again after you add more. ') + 'Storehouse keeps your last 14 days for each app under Older saves. An empty app never takes the place of a good save.');
-  p(d, 'Putting a code back adds to what is in the app and deletes nothing.');
-  p(d, 'WordKeeper’s code holds your notes, so share it only with people who may read them. Codes stay on this phone unless you send them.');
-  end(d);
+}
+function saves() {
+  load(); gather();
+  var d = screen('My saves'), ids = stored();
+  if (!ids.length) p(d, 'Nothing is saved yet. Your apps save themselves here as you use them.');
+  ids.forEach(function (id) {
+    var a = S.apps[id], r = el('div', 'row'), t = el('span'); r.appendChild(pic(id)); t.appendChild(el('b', '', app(id).name)); t.appendChild(el('br'));
+    t.appendChild(document.createTextNode(size(id, a[0]) + 'saved ' + fresh(id))); r.appendChild(t);
+    r.appendChild(btn('btn two', 'All saves', function () { older(id); })); d.appendChild(r);
+  });
+  if (ids.length) {
+    d.appendChild(btn('btn wide', ids.length > 1 ? 'Put all back' : 'Put it back', function () { put(ids); }));
+    d.appendChild(el('h2', '', 'If you lose this app'));
+    p(d, S.spare === bundle() ? 'Your spare copy is up to date.' : 'These saves live in this app on this phone. Keep a copy in your Notes too, and one paste brings everything back.');
+    d.appendChild(btn('btn two wide', 'Keep a spare copy', spare));
+  }
+  help(d); end(d);
 }
 
-// An app opened inside Storehouse for the first time is empty, even when the person already uses it from its own picture.
-function isNew(id) { try { return HOUSE && !waiting(id) && !localStorage.getItem('cim.new.' + id) && localStorage.getItem(APPS[id].key) === null; } catch (e) { return false; } }
+// An app opened inside this one for the first time is empty, even when the person already uses it from its own picture.
+function isNew(id) { try { return IOS && HOUSE && !waiting(id) && !localStorage.getItem('cim.new.' + id) && localStorage.getItem(APPS[id].key) === null; } catch (e) { return false; } }
 function firstTime(id) {
   var n = app(id).name, d = screen('Do you already use ' + n + '?');
   p(d, 'If ' + n + ' has its own picture on your Home Screen, bring that progress in first. Otherwise you would have two separate copies.');
   d.appendChild(el('h2', '', 'Yes, bring it in'));
   ol(d, ['Go to your Home Screen and open ' + n + ' from its own picture.', (id === 'spelldaspeech' ? 'Tap My words, then ' : id === 'quest' ? 'Under How to play, tap ' : 'Tap ') + 'Save my code.', 'Come back here and tap Store a code.']);
-  d.appendChild(btn('btn yellow wide', 'Store a code', function () { close(); store(); }));
+  d.appendChild(btn('btn wide', 'Store a code', function () { close(); store(); }));
   d.appendChild(el('h2', '', 'No, it is new'));
-  var o = el('a', 'btn blue wide', 'Open ' + n); o.href = app(id).url; o.onclick = function () { try { localStorage.setItem('cim.new.' + id, '1'); } catch (e) {} }; d.appendChild(o);
+  var o = el('a', 'btn two wide', 'Open ' + n); o.href = app(id).url; o.onclick = function () { try { localStorage.setItem('cim.new.' + id, '1'); } catch (e) {} }; d.appendChild(o);
   end(d);
 }
 
+function fresh(id) { return when(Math.max(S.apps[id][0].at, (S.last || {})[id] || 0)); }
+var ask = null; // Android's own install question, once Chrome offers it
+window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); ask = e; draw(); });
+window.addEventListener('appinstalled', function () { ask = null; draw(); });
 function draw() {
   load(); gather();
-  var L = $('list'), f = $('first'), sp = $('spare'), ids = Object.keys(APPS).filter(function (id) { return APPS[id].shown || (S.apps[id] || []).length; });
-  stored().forEach(function (id) { if (ids.indexOf(id) < 0) ids.push(id); });
-  f.textContent = L.textContent = sp.textContent = '';
+  var L = $('list'), f = $('first'), has = stored().length, ids = Object.keys(APPS).filter(function (id) { return APPS[id].shown || (S.apps[id] || []).length; }), n;
+  f.textContent = L.textContent = '';
   if (LOOSE) {
-    var n = el('div', 'card note'); n.appendChild(el('b', '', 'First, put Storehouse on your Home Screen'));
-    ol(n, ['In Safari, tap the Share button (the square with an arrow).', 'Tap Add to Home Screen, then Add.', 'Open Storehouse from its new picture. Your apps open inside it and are stored by themselves.']);
-    p(n, 'Safari can clear a website after about a week without a visit. The Home Screen app keeps your codes.');
-    n.querySelector('ol').style.cssText = 'padding-left:26px;margin:8px 0'; f.appendChild(n);
-  } else if (IOS && !HOUSE) {
-    var u = el('div', 'card note'), has = stored().length; u.appendChild(el('b', '', 'Storehouse can now open your apps'));
-    ol(u, (has ? ['Tap Keep a spare copy below, and save it in your Notes.'] : []).concat(['Remove this Storehouse from your Home Screen.', 'In Safari, open carrierinspiration.github.io/storehouse, tap Share, then Add to Home Screen.'], has ? ['Copy the text from your Notes, open the new Storehouse and tap Store a code.'] : []));
-    p(u, 'After that, each app has an Open button here and is stored by itself.');
-    u.querySelector('ol').style.cssText = 'padding-left:26px;margin:8px 0'; f.appendChild(u);
+    n = el('div', 'card note'); n.appendChild(el('b', '', 'Put all your apps on your phone with one picture'));
+    ol(n, ['Tap the Share button (the square with an arrow).', 'Tap Add to Home Screen, then Add.', 'Open the tree on your Home Screen.']); f.appendChild(n);
+  } else if (ask) {
+    n = el('div', 'card note'); n.appendChild(el('b', '', 'Put all your apps on your phone with one picture'));
+    n.appendChild(btn('btn wide', 'Add to my phone', function () { var q = ask; ask = null; q.prompt(); draw(); })); f.appendChild(n);
+  } else if (IOS && OLD) {
+    n = el('div', 'card note'); n.appendChild(el('b', '', 'This app has a new picture: the tree'));
+    p(n, 'Everything works here already. If you’d like the tree on your Home Screen:');
+    ol(n, (has ? ['Tap Copy my saves below.'] : []).concat(['In Safari, open carrierinspiration.github.io, tap Share, then Add to Home Screen.'], has ? ['Open the tree and tap Store a code. Check that everything is there.'] : [], ['Remove the old Storehouse picture.']));
+    if (has) n.appendChild(btn('btn wide', 'Copy my saves', function () { load(); gather(); copy(bundle(), function () { toast('Copied. Now add the tree, open it and tap Store a code.'); }); }));
+    f.appendChild(n);
   }
   ids.forEach(function (id) {
-    var a = S.apps[id] || [], c = el('div', 'card'), t = el('div', 'top'), w = el('div');
-    c.id = 'app-' + id;
-    t.appendChild(pic(id)); w.appendChild(el('b', '', app(id).name));
-    w.appendChild(el('span', '', a.length ? size(id, a[0]) + 'saved ' + when(Math.max(a[0].at, (S.last || {})[id] || 0)) : 'Nothing stored yet'));
-    t.appendChild(w); c.appendChild(t);
-    var link = SHARED && app(id).url;
-    if (a.length || link) {
-      var r = el('div', 'two');
-      if (link) { var o = el('a', 'btn blue', 'Open'); o.href = link; o.onclick = function (e) { if (isNew(id)) { e.preventDefault(); firstTime(id); } }; r.appendChild(o); }
-      if (a.length && !link) r.appendChild(btn('btn blue', 'Copy code', function () { put([id]); }));
-      if (a.length > 1) r.appendChild(btn('btn', 'Older saves', function () { older(id); }));
-      c.appendChild(r);
+    var a = S.apps[id] || [], c = el(SHARED ? 'a' : 'div', 'app'), w = el('div');
+    c.id = 'app-' + id; c.appendChild(pic(id));
+    w.appendChild(el('b', '', app(id).name)); w.appendChild(el('span', '', app(id).line));
+    if (a.length) w.appendChild(el('span', 'ok', 'Saved ' + fresh(id)));
+    c.appendChild(w);
+    if (SHARED) {
+      c.href = app(id).url; c.onclick = function (e) { if (isNew(id)) { e.preventDefault(); firstTime(id); } };
+      c.insertAdjacentHTML('beforeend', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 4 8 8-8 8"/></svg>');
     }
     L.appendChild(c);
   });
-  if (stored().length) {
-    var k = el('div', 'card'), fresh = S.spare === bundle();
-    k.appendChild(el('b', '', fresh ? 'Your spare copy is up to date' : 'Keep a spare copy'));
-    if (!fresh) p(k, 'If Storehouse is ever removed, its codes go with it. Save a copy in your Notes too.');
-    k.appendChild(btn('btn wide', fresh ? 'Make another spare copy' : 'Keep a spare copy', spare)); sp.appendChild(k);
-  }
-  $('put').disabled = !stored().length;
-  $('store').textContent = 'Store a code'; $('store').disabled = LOOSE; // a code stored in the browser would not be in the Home Screen app
+  SOON.forEach(function (x) {
+    var c = el('div', 'app soon'), w = el('div'), i = el('i', '', x[0].charAt(0)); i.setAttribute('aria-hidden', 'true');
+    c.appendChild(i); w.appendChild(el('b', '', x[0])); w.appendChild(el('span', '', x[1] + '. Coming soon')); c.appendChild(w); L.appendChild(c);
+  });
+  $('bar').hidden = LOOSE && !has;
+  $('store').disabled = LOOSE; // a code stored in the browser would not be in the Home Screen app
 }
 $('store').onclick = store;
-$('put').onclick = function () { put(stored()); };
-$('help').onclick = help;
+$('saves').onclick = saves;
 document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
 document.addEventListener('visibilitychange', function () { if (!document.hidden) draw(); });
 window.addEventListener('storage', function (e) { if (e.key === KEY) draw(); });
@@ -317,7 +326,7 @@ function arrive() {
   var m = /#saved=([a-z0-9-]+)/.exec(location.hash); if (!m) return;
   try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
   if (!SHARED) return;
-  toast((S.apps[m[1]] || []).length ? app(m[1]).name + ' stored' : app(m[1]).name + ' has nothing saved yet.');
+  toast((S.apps[m[1]] || []).length ? app(m[1]).name + ' saved' : app(m[1]).name + ' has nothing saved yet.');
 }
 window.addEventListener('hashchange', arrive);
 arrive();

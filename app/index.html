@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Carrier Inspiration Ministries app</title>
+<meta name="description" content="SpelldaSpeech, WordKeeper and more, in one app that saves by itself.">
+<meta name="author" content="Carrier Inspiration Ministries">
+<meta name="theme-color" content="#F4EFE8">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Carrier Inspiration">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<!-- The whole site is this app's area, so the apps open inside it and share its storage. The home page uses the same manifest, so adding either one gives this app. -->
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<main id="main">
+  <header><img src="icon-192.png" alt=""><h1>Carrier Inspiration <small>Ministries</small></h1></header>
+  <div id="first"></div>
+  <div id="list"></div>
+  <p class="site"><a id="site" href="../">Visit our website</a></p>
+</main>
+<div id="bar">
+  <button id="store" class="btn two">Store a code</button>
+  <button id="saves" class="btn">My saves</button>
+</div>
+<div id="layer"></div>
+<div id="toast" role="status"></div>
+<noscript>This app needs JavaScript turned on.</noscript>
+<script src="app.js"></script>
+</body>
+</html>
