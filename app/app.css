@@ -20,6 +20,8 @@ a.app:active{transform:translateY(1px)}
 .app .ok{color:#4C6630;font-weight:600;font-size:16px}
 .app svg{width:22px;height:22px;margin-left:auto;flex:none;fill:none;stroke:#A32A1E;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
 .app>div{flex:1;padding-right:8px;min-width:0}
+#list h2{margin:26px 0 12px}#list section:first-child h2{margin-top:4px}
+.app .later{font-size:16px;font-weight:600}
 .soon{background:none;box-shadow:inset 0 0 0 2px #DDD1BF}
 .card{background:#FCFCFC;border-radius:20px;padding:18px;margin-bottom:16px;box-shadow:0 2px 0 #e2d6c5}
 .card.note{background:#DDE6CB;box-shadow:none}.card b{font-weight:600;font-size:20px;line-height:1.25;display:block}

@@ -18,8 +18,12 @@ var APPS = {
     wrap: function (o) { return o; },
     count: function (d) { var c = d.conn || {}, n = c.add ? 1 : 0; [d.ticks, d.asked, d.pass, c.del, c.edit, c.ok].forEach(function (x) { n += Object.keys(x || {}).length; }); return n; } }
 };
-// Not built yet. When one opens, move it to APPS.
-var SOON = [['Numbered Days', 'Plan your day'], ['Count the Cost', 'Plan your money']];
+// The first screen, by topic. A text is an app in APPS; a pair is one that isn't open yet: add it to APPS and put its id here when it opens.
+var TOPICS = [
+  ['Education', ['spelldaspeech', ['Living Words', 'Learn to write by hand']]],
+  ['Zambian Disciple Movement', ['wordkeeper', ['Number Your Days', 'Plan your day'], ['Count the Cost', 'Plan your money']]],
+  ['Website', ['quest']] // only for whoever has a save of it
+];
 function app(id) { return APPS[id] || { name: id.charAt(0).toUpperCase() + id.slice(1), unit: 'item', where: 'Tap ', count: function () { return -1; } }; }
 
 var SaveCode = {
@@ -280,7 +284,7 @@ window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault()
 window.addEventListener('appinstalled', function () { ask = null; draw(); });
 function draw() {
   load(); gather();
-  var L = $('list'), f = $('first'), has = stored().length, ids = Object.keys(APPS).filter(function (id) { return APPS[id].shown || (S.apps[id] || []).length; }), n;
+  var L = $('list'), f = $('first'), has = stored().length, n;
   f.textContent = L.textContent = '';
   if (LOOSE) {
     n = el('div', 'card note'); n.appendChild(el('b', '', 'Put all your apps on your phone with one picture'));
@@ -295,7 +299,7 @@ function draw() {
     if (has) n.appendChild(btn('btn wide', 'Copy my saves', function () { load(); gather(); copy(bundle(), function () { toast('Copied. Now add the tree, open it and tap Store a code.'); }); }));
     f.appendChild(n);
   }
-  ids.forEach(function (id) {
+  function one(id) {
     var a = S.apps[id] || [], c = el(SHARED ? 'a' : 'div', 'app'), w = el('div');
     c.id = 'app-' + id; c.appendChild(pic(id));
     w.appendChild(el('b', '', app(id).name)); w.appendChild(el('span', '', app(id).line));
@@ -305,11 +309,17 @@ function draw() {
       c.href = app(id).url; c.onclick = function (e) { if (isNew(id)) { e.preventDefault(); firstTime(id); } };
       c.insertAdjacentHTML('beforeend', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 4 8 8-8 8"/></svg>');
     }
-    L.appendChild(c);
-  });
-  SOON.forEach(function (x) {
+    return c;
+  }
+  function soon(x) {
     var c = el('div', 'app soon'), w = el('div'), i = el('i', '', x[0].charAt(0)); i.setAttribute('aria-hidden', 'true');
-    c.appendChild(i); w.appendChild(el('b', '', x[0])); w.appendChild(el('span', '', x[1] + '. Coming soon')); c.appendChild(w); L.appendChild(c);
+    c.appendChild(i); w.appendChild(el('b', '', x[0])); w.appendChild(el('span', '', x[1])); w.appendChild(el('span', 'later', 'Coming soon')); c.appendChild(w); return c;
+  }
+  TOPICS.forEach(function (t) {
+    var here = t[1].filter(function (x) { return typeof x !== 'string' || APPS[x].shown || (S.apps[x] || []).length; });
+    if (!here.length) return;
+    var s = el('section'); s.appendChild(el('h2', '', t[0]));
+    here.forEach(function (x) { s.appendChild(typeof x === 'string' ? one(x) : soon(x)); }); L.appendChild(s);
   });
   $('bar').hidden = LOOSE && !has;
   $('store').disabled = LOOSE; // a code stored in the browser would not be in the Home Screen app
