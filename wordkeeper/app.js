@@ -323,7 +323,7 @@ function draw() {
   list.forEach(function (n) { board.appendChild(slot(n)); });
   fit(list.length);
   $('review').textContent = list.length ? 'Review (' + list.length + ')' : 'Review';
-  $('help').textContent = needsHome() ? 'Add to Home Screen' : 'How it works';
+  $('help').textContent = needsHome() ? 'Get the app' : 'How it works';
   calendar();
 }
 function tiny() { return window.innerHeight <= 600; }
@@ -548,7 +548,7 @@ function pick(n, chosen, cancel) {
 
 // ---- how it works, and a copy of the notes
 function apple() { return /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); }
-function needsHome() { return apple() && !navigator.standalone; }
+function needsHome() { return !navigator.standalone && !(window.matchMedia && matchMedia('(display-mode: standalone)').matches) && (apple() || /Android/.test(navigator.userAgent)); }
 function help() {
   var s = screen('how');
   bar(s, 'How it works', btn('btn', 'Back', close));
@@ -556,9 +556,10 @@ function help() {
   function p(x) { s.appendChild(el('p', '', x)); }
   function ol(a) { var o = el('ol'); a.forEach(function (x) { o.appendChild(el('li', '', x)); }); s.appendChild(o); }
   if (needsHome()) {
-    h('First, put the app on your Home Screen');
-    ol(['In Safari, tap the Share button (the square with an arrow).', 'Tap Add to Home Screen, then Add. You get the Carrier Inspiration app, with the tree.', 'Open the tree, open WordKeeper in it, and write your notes there.']);
-    p('This matters because Safari can clear a website’s notes after about a week without a visit. The app keeps them, and works without internet. If you already wrote notes here, tap Save my code first, then tap Store a code in the app.');
+    h('First, get the app');
+    p('It is free, and WordKeeper is inside it. The next page shows you what to tap.');
+    var get = el('a', 'btn', 'Get the app'); get.href = '../app/#get'; get.style.cssText = 'display:block;text-align:center;text-decoration:none;color:inherit;margin:14px 0'; s.appendChild(get);
+    if (apple()) p('This matters because Safari can clear a website’s notes after about a week without a visit. The app keeps them, and works without internet. If you already wrote notes here, tap Save my code first, then tap Store a code in the app.');
   }
   h('Each day');
   ol(['In the morning, open it and look at your day.', 'All day, tap Add note when something happens or you say you will do something.', 'In the evening, tap Review. Put each note in your schedule and swipe right to delete it, or swipe left and choose the day it matters.']);
