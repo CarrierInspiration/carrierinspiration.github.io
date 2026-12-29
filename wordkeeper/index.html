@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>WordKeeper</title>
+<meta name="description" content="Sticky notes for the day, and a review each evening. Keep your word.">
+<meta name="author" content="Carrier Inspiration Ministries">
+<meta name="theme-color" content="#fff6e0">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="WordKeeper">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="app">
+  <section id="top" aria-label="Today's notes">
+    <header><h1>WordKeeper</h1><span id="today"></span></header>
+    <div id="board"></div>
+    <div class="two">
+      <button id="add" class="btn yellow">Add note</button>
+      <button id="review" class="btn green">Review</button>
+    </div>
+  </section>
+  <section id="bottom" aria-label="Calendar">
+    <div class="nav">
+      <button id="prev" class="arrow"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></svg></button>
+      <button id="toggle" class="toggle"><i></i><span>Weekly</span><span>Monthly</span></button>
+      <button id="next" class="arrow"><svg viewBox="0 0 24 24"><path d="m9 4 8 8-8 8"/></svg></button>
+    </div>
+    <button id="range"></button>
+    <div id="cal"></div>
+    <button id="help"></button>
+  </section>
+</div>
+<div id="layer"></div>
+<div id="toast" role="status"></div>
+<noscript>WordKeeper needs JavaScript turned on.</noscript>
+<script src="app.js"></script>
+</body>
+</html>

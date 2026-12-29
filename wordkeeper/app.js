@@ -1,0 +1,387 @@
+// WordKeeper. Notes stay in this phone's own storage; nothing is sent anywhere.
+// Kept to plain JavaScript that iPhones from about iOS 11 can run.
+(function () {
+'use strict';
+var KEY = 'wordkeeper.v1';
+var LETTER = ['M', 'T', 'W', 'TH', 'F', 'SA', 'SU'];
+var DAY = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+var COLOR = ['#ffe24d', '#ff9cc8', '#a5e06a', '#84cdff', '#ffb055', '#cdb2ff', '#ffffff'];
+var MONTH = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+var MNAME = ['Sunrise', 'Heart', 'Sprout', 'Cross', 'Flower', 'Fish', 'Flame', 'Wheat', 'Book', 'Grapes', 'Rain', 'Star'];
+var P = function (d, f) { return '<path d="' + d + '" fill="' + f + '"/>'; };
+var C = function (x, y, r, f) { return '<circle cx="' + x + '" cy="' + y + '" r="' + r + '" fill="' + f + '"/>'; };
+var L = function (d, c, w) { return '<path d="' + d + '" fill="none" stroke="' + c + '" stroke-width="' + w + '" stroke-linecap="round" stroke-linejoin="round"/>'; };
+var SYMBOL = [
+  P('M10 25a10 10 0 0 1 20 0z', '#ff8a1f') + L('M7 28h26M20 11V8M10.500 15l-2-2.500M29.500 15l2-2.500', '#e06a00', 2.600),
+  P('M20 32C8 24 7 18 8.500 14.500 11 9 18 10 20 15c2-5 9-6 11.500-.5C33 18 32 24 20 32z', '#e0244f'),
+  L('M20 32V19', '#2f8f2f', 3) + P('M20 21C10 21 8 15 8 10c8 0 12 4 12 11zM20 18c0-6 4-10 12-10 0 7-4 11-12 10z', '#46b63c'),
+  P('M17.500 7h5v8H30v5h-7.500v13h-5V20H10v-5h7.500z', '#8a4b22'),
+  C(20, 12, 5, '#f0509a') + C(27.600, 17.500, 5, '#f0509a') + C(24.700, 26.500, 5, '#f0509a') + C(15.300, 26.500, 5, '#f0509a') + C(12.400, 17.500, 5, '#f0509a') + C(20, 20, 4.500, '#ffd23e'),
+  P('M7 20c4-8 14-9 20-2l6-5v14l-6-5c-6 7-16 6-20-2z', '#0f9c9c') + C(13, 18.500, 1.600, '#fff'),
+  P('M20 6c2 6 10 9 10 17a10 10 0 0 1-20 0c0-5 3-7 4-11 2 1 3 3 3 5 3-3 4-7 3-11z', '#f0471c') + P('M20 20c1 4 5 5 5 8a5 5 0 0 1-10 0c0-3 4-4 5-8z', '#ffc52e'),
+  L('M20 34V10', '#a87408', 2.500) + P('M20 5c3 3 3 6 0 9-3-3-3-6 0-9zM20 19c0-5 3-7 8-7 0 5-3 7-8 7zM20 19c0-5-3-7-8-7 0 5 3 7 8 7zM20 27c0-5 3-7 8-7 0 5-3 7-8 7zM20 27c0-5-3-7-8-7 0 5 3 7 8 7z', '#d99a12'),
+  P('M20 12c-4-3-8-3-13-2v18c5-1 9-1 13 2 4-3 8-3 13-2V10c-5-1-9-1-13 2z', '#2f49c4') + L('M20 13v16', '#fff', 1.800),
+  C(13, 17, 4.300, '#7a35b5') + C(20, 17, 4.300, '#8d46cb') + C(27, 17, 4.300, '#7a35b5') + C(16.500, 23.500, 4.300, '#8d46cb') + C(23.500, 23.500, 4.300, '#7a35b5') + C(20, 30, 4.300, '#8d46cb') + L('M20 13c0-3 1-5 4-6', '#3b8f35', 2.600),
+  P('M20 6c6 9 10 13 10 18a10 10 0 0 1-20 0c0-5 4-9 10-18z', '#1f7fe0') + L('M15 24a5 5 0 0 0 4 5', '#fff', 2),
+  P('M20 5l4.400 10 10.600 1-8 7.200L29.400 34 20 28.300 10.600 34 13 23.200 5 16l10.600-1z', '#f2b100')
+].map(function (s) { return '<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18.800" fill="#fff" stroke="#1d1b2e" stroke-width="2.200"/><g transform="translate(20 20) scale(.8) translate(-20 -20)">' + s + '</g></svg>'; });
+
+// ---- days, as "2026-12-29" in the phone's own time zone
+function two(n) { return (n < 10 ? '0' : '') + n; }
+function ymd(d) { return d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate()); }
+function date(s) { var a = s.split('-'); return new Date(+a[0], a[1] - 1, +a[2], 12); }
+function plus(s, n) { var d = date(s); d.setDate(d.getDate() + n); return ymd(d); }
+function wd(s) { return (date(s).getDay() + 6) % 7; }
+function today() { return ymd(new Date()); }
+function short(s) { var d = date(s); return MONTH[d.getMonth()].slice(0, 3) + ' ' + d.getDate(); }
+function long(s) { return DAY[wd(s)] + ', ' + short(s); }
+
+// ---- storage. made[day] is how many notes were ever made that day.
+function blank() { return { notes: [], made: {}, view: 'w' }; }
+function goodDay(s) { return typeof s === 'string' && /^\d{4}-\d\d-\d\d$/.test(s) && ymd(date(s)) === s; }
+function clean(o) {
+  var r = blank(), seen = {};
+  if (!o || !Array.isArray(o.notes)) return null;
+  o.notes.forEach(function (n) {
+    if (!n || typeof n.text !== 'string' || !goodDay(n.day) || !goodDay(n.due) || !(n.n > 0) || seen[n.id]) return;
+    var id = String(n.id); seen[id] = 1;
+    r.notes.push({ id: id, text: n.text, day: n.day, due: n.due, n: Math.floor(n.n) });
+  });
+  Object.keys(o.made || {}).forEach(function (k) { if (goodDay(k) && o.made[k] > 0) r.made[k] = Math.floor(o.made[k]); });
+  r.notes.forEach(function (n) { r.made[n.day] = Math.max(r.made[n.day] || 0, n.n); });
+  r.view = o.view === 'm' ? 'm' : 'w';
+  return r;
+}
+var broken = false;
+function load() {
+  var raw = null;
+  try { raw = localStorage.getItem(KEY); } catch (e) { broken = true; }
+  if (!raw) return blank();
+  var r = null;
+  try { r = clean(JSON.parse(raw)); } catch (e) {}
+  if (!r) { try { localStorage.setItem(KEY + '.unreadable', raw); } catch (e) {} }
+  return r || blank();
+}
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(S)); return true; }
+  catch (e) { toast('This phone did not save that. Turn off Private Browsing, or free some space.'); return false; }
+}
+var S = load(), anchor = today(), lastDay = anchor;
+
+// ---- small helpers
+function $(id) { return document.getElementById(id); }
+function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+function btn(cls, text, fn) { var b = el('button', cls, text); b.type = 'button'; b.onclick = fn; return b; }
+function sym(m) { var s = el('span', 'sym'); s.innerHTML = SYMBOL[m]; s.setAttribute('role', 'img'); s.setAttribute('aria-label', MONTH[m]); return s; }
+function order(a, b) { return a.day < b.day ? -1 : a.day > b.day ? 1 : a.n - b.n; }
+function open(d) { return S.notes.filter(function (n) { return n.due <= d; }).sort(order); }
+function onDay(d) { return S.notes.filter(function (n) { return n.due === d; }).sort(order); }
+var timer;
+function toast(text, undo) {
+  var t = $('toast'); t.textContent = ''; t.appendChild(el('span', '', text));
+  if (undo) t.appendChild(btn('', 'Undo', function () { hush(); undo(); }));
+  t.className = 'on'; clearTimeout(timer); timer = setTimeout(hush, undo ? 7000 : 5000);
+}
+function hush() { clearTimeout(timer); $('toast').className = ''; }
+
+// date top left, month symbol top right, day letter bottom left, number bottom right
+function note(n, tag, big, words) {
+  var c = el(tag, 'note' + (big ? ' big' : '')), a = el('div', 'row'), b = el('div', 'row');
+  c.style.background = COLOR[wd(n.day)];
+  a.appendChild(el('span', '', short(n.day) + ', ' + n.day.slice(0, 4)));
+  a.appendChild(sym(date(n.day).getMonth()));
+  b.appendChild(el('span', '', LETTER[wd(n.day)]));
+  b.appendChild(el('span', '', n.n + ' of ' + Math.max(n.n, S.made[n.day] || 0)));
+  c.appendChild(a); c.appendChild(words || el('div', 'words', n.text)); c.appendChild(b);
+  return c;
+}
+function slot(n) {
+  var s = el('div', 'slot'), q = el('div', 'sq'), c = note(n, 'button');
+  c.type = 'button'; c.onclick = function () { look(n); };
+  q.appendChild(c); s.appendChild(q); return s;
+}
+
+// ---- main screen
+function draw() {
+  var t = today(), list = open(t), board = $('board');
+  $('today').textContent = long(t);
+  board.textContent = '';
+  if (!list.length) board.appendChild(el('div', 'empty', S.made[t] ? 'Every note is reviewed. Add another when something comes up.' : 'What did you say you would do today? Tap Add note and write it down.'));
+  list.forEach(function (n) { board.appendChild(slot(n)); });
+  $('review').textContent = list.length ? 'Review (' + list.length + ')' : 'Review';
+  $('help').textContent = needsHome() ? 'Keep your notes safe: add to Home Screen' : 'How it works';
+  calendar();
+}
+function tiny() { return window.innerHeight <= 600; }
+function minis(d, max) {
+  var m = el('div', 'minis'), l = onDay(d), show = l.length > max ? (tiny() && S.view === 'm' ? 0 : max - 1) : l.length;
+  l.slice(0, show).forEach(function (n) { var i = el('i', 'mini'); i.style.background = COLOR[wd(n.day)]; m.appendChild(i); });
+  if (l.length > show) m.appendChild(el('span', '', (show ? '+' : '') + (l.length - show)));
+  return m;
+}
+function heads() {
+  var h = el('div', 'heads');
+  LETTER.forEach(function (x, i) { var s = el('span', '', x); s.style.background = COLOR[i]; h.appendChild(s); });
+  return h;
+}
+function monthStart(d) { return d.slice(0, 8) + '01'; }
+function shiftMonth(d, by) { var x = date(monthStart(d)); x.setMonth(x.getMonth() + by); return ymd(x); }
+function grid(first, fill) {
+  var rows = [], d = plus(first, -wd(first)), end = shiftMonth(first, 1);
+  while (d < end) {
+    var r = el('div', 'week');
+    for (var i = 0; i < 7; i++) { r.appendChild(fill(d, d.slice(0, 7) === first.slice(0, 7))); d = plus(d, 1); }
+    rows.push(r);
+  }
+  return rows;
+}
+function cell(d, inside, max) {
+  var n = onDay(d).length, b = btn('day' + (inside ? '' : ' out') + (d === today() ? ' now' : ''), null, function () { dayScreen(d); });
+  b.setAttribute('aria-label', long(d) + ', ' + n + (n === 1 ? ' note' : ' notes'));
+  b.appendChild(el('span', '', date(d).getDate())); b.appendChild(minis(d, max));
+  return b;
+}
+function calendar() {
+  var m = S.view === 'm', c = $('cal'), r = $('range'), t = today(), away, small = window.innerHeight < 720;
+  c.textContent = ''; r.textContent = ''; c.className = m ? '' : 'w';
+  $('toggle').className = 'toggle' + (m ? ' m' : '');
+  $('toggle').setAttribute('aria-label', m ? 'Monthly view. Tap for weekly.' : 'Weekly view. Tap for monthly.');
+  $('prev').setAttribute('aria-label', m ? 'Previous month' : 'Previous week');
+  $('next').setAttribute('aria-label', m ? 'Next month' : 'Next week');
+  c.appendChild(heads());
+  if (m) {
+    var first = monthStart(anchor), mo = date(first).getMonth();
+    r.appendChild(sym(mo)); r.appendChild(el('span', '', MONTH[mo] + ' ' + first.slice(0, 4)));
+    grid(first, function (d, inside) { return cell(d, inside, tiny() ? 4 : small ? 3 : 6); }).forEach(function (w) { c.appendChild(w); });
+    away = first !== monthStart(t);
+  } else {
+    var a = plus(anchor, -wd(anchor)), w = el('div', 'week');
+    r.appendChild(sym(date(anchor).getMonth()));
+    r.appendChild(el('span', '', short(a) + ' to ' + short(plus(a, 6)) + ', ' + plus(a, 6).slice(0, 4)));
+    for (var i = 0; i < 7; i++) w.appendChild(cell(plus(a, i), true, small ? 4 : 6));
+    c.appendChild(w); away = a !== plus(t, -wd(t));
+  }
+  if (away) r.appendChild(el('u', '', 'Today'));
+}
+function step(by) { anchor = S.view === 'm' ? shiftMonth(anchor, by) : plus(anchor, 7 * by); calendar(); }
+
+// ---- full screens
+var back, keys = null;
+function screen(cls) {
+  var l = $('layer'), s = el('div', 'screen ' + (cls || ''));
+  if (!l.firstChild) back = document.activeElement;
+  l.textContent = ''; l.appendChild(s); keys = null; $('app').setAttribute('aria-hidden', 'true');
+  s.setAttribute('role', 'dialog'); s.setAttribute('aria-modal', 'true');
+  return s;
+}
+function close() {
+  $('layer').textContent = ''; keys = null; $('app').removeAttribute('aria-hidden'); window.scrollTo(0, 0); draw();
+  if (back && back.id && $(back.id)) $(back.id).focus();
+}
+function bar(s, title, left, right) {
+  var b = el('div', 'bar'); if (left) b.appendChild(left); b.appendChild(el('b', '', title)); b.appendChild(right || el('span')); s.appendChild(b);
+}
+function size(c, part) { var z = Math.floor(Math.min(window.innerWidth * .84, 350, window.innerHeight * part)); c.style.width = c.style.height = z + 'px'; }
+
+// one note, close up: to read and to edit. Deleting and keeping belong to the review only.
+function look(n, after) {
+  var done = after || close, s = screen('look');
+  function edit() { write(n, function () { look(n, after); }); }
+  hush();
+  bar(s, '', btn('btn', 'Back', done), btn('btn yellow', 'Edit', edit));
+  var c = note(n, 'div', true); size(c, .62); c.classList.add('grow'); s.appendChild(c);
+  s.onclick = function (e) { if (e.target === s) done(); };
+  keys = function (e) { if (e.key === 'Escape') done(); };
+}
+
+function write(old, after) {
+  var t = today(), done = after || close, s = screen(), box = el('textarea', 'words');
+  var n = old || { day: t, due: t, n: (S.made[t] || 0) + 1 };
+  if (!old) S.made[t] = n.n; // so the note already reads "3 of 3" while it is written
+  box.maxLength = 600; box.value = old ? old.text : ''; box.placeholder = 'Write it down…'; box.setAttribute('aria-label', 'Your note');
+  function out() { if (!old) S.made[t]--; done(); }
+  bar(s, old ? 'Your note' : 'New note', btn('btn', 'Cancel', out), btn('btn green', 'Save', function () {
+    var text = box.value.trim();
+    if (!text) { box.focus(); return; }
+    if (old) { old.text = text; save(); done(); return; }
+    var now = today(); // the day may have turned while writing
+    if (now !== t) { S.made[t]--; n = { day: now, due: now, n: (S.made[now] || 0) + 1 }; S.made[now] = n.n; }
+    n.id = Date.now().toString(36) + Math.random().toString(36).slice(2, 7); n.text = text;
+    S.notes.push(n);
+    if (!save()) { S.notes.pop(); S.made[n.day]--; t = n.day; S.made[t]++; return; }
+    done(); $('board').scrollTop = 1e6;
+  }));
+  var c = note(n, 'div', true, box); size(c, .46); s.appendChild(c); s.scrollTop = 0;
+  keys = function (e) { if (e.key === 'Escape') out(); };
+  box.focus();
+}
+
+function dayScreen(d) {
+  var s = screen(), l = onDay(d);
+  bar(s, long(d), btn('btn', 'Back', close));
+  if (!l.length) s.appendChild(el('div', 'empty', d < today() ? 'Nothing is left from this day.' : 'No notes for this day yet.'));
+  var w = el('div', 'list');
+  l.forEach(function (n) { var x = slot(n); x.firstChild.firstChild.onclick = function () { look(n, function () { dayScreen(d); }); }; w.appendChild(x); });
+  s.appendChild(w); keys = function (e) { if (e.key === 'Escape') close(); };
+}
+
+// ---- review, one note at a time
+function review() {
+  var ids = open(today()).map(function (n) { return n.id; }), at = 0;
+  function get(id) { return S.notes.filter(function (n) { return n.id === id; })[0]; }
+  function show() {
+    var s = screen('reviewing'), n = get(ids[at]);
+    if (at >= ids.length) {
+      bar(s, '');
+      var e = el('div', 'end');
+      e.appendChild(el('p', '', ids.length ? 'All reviewed. Now go and keep your word.' : 'Nothing to review right now.'));
+      e.appendChild(el('small', '', '“Let your ‘Yes’ be ‘Yes’ and your ‘No’ be ‘No.’” Matthew 5:37'));
+      e.appendChild(btn('btn green', 'Finish', function () { hush(); close(); })); s.appendChild(e);
+      keys = function (k) { if (k.key === 'Escape') close(); };
+      return;
+    }
+    bar(s, 'Note ' + (at + 1) + ' of ' + ids.length, btn('btn', 'Stop', close));
+    var c = note(n, 'div', true), stamp = el('div', 'stamp'); c.id = 'card'; c.appendChild(stamp); size(c, .5); s.appendChild(c);
+    var w = el('div', 'ways');
+    var l = btn('btn blue', '← Keep', function () { fly(-1); }), r = btn('btn green', 'Done →', function () { fly(1); });
+    l.appendChild(el('small', '', 'for another day')); r.appendChild(el('small', '', 'action item made'));
+    w.appendChild(l); w.appendChild(r); s.appendChild(w);
+    s.appendChild(el('p', 'say', 'Put it in your schedule, then swipe right to delete it. Or swipe left to keep it for the day it matters.'));
+    drag(c, stamp, fly);
+    var gone = false;
+    function fly(way) {
+      if (gone) return; gone = true;
+      c.style.transition = 'transform .2s'; c.style.transform = 'translateX(' + way * 130 + '%) rotate(' + way * 14 + 'deg)';
+      setTimeout(function () { if (c.parentNode) (way > 0 ? drop : keep)(n); }, 190);
+    }
+    keys = function (k) { if (k.key === 'ArrowLeft') fly(-1); else if (k.key === 'ArrowRight') fly(1); else if (k.key === 'Escape') close(); };
+  }
+  function drop(n) {
+    var i = S.notes.indexOf(n), was = at;
+    S.notes.splice(i, 1); save(); at++; show();
+    toast('Note deleted', function () { S.notes.push(n); save(); at = was; show(); });
+  }
+  function keep(n) {
+    pick(n, function (d) {
+      var old = n.due, was = at;
+      n.due = d; save(); at++; show();
+      toast('Kept for ' + long(d), function () { n.due = old; save(); at = was; show(); });
+    }, show);
+  }
+  hush(); show();
+}
+function drag(c, stamp, fly) {
+  var x0 = null, y0, dx = 0, side, t0;
+  function start(x, y) { x0 = x; y0 = y; dx = 0; side = null; t0 = Date.now(); c.style.transition = 'none'; }
+  function move(x, y, e) {
+    if (x0 === null) return;
+    if (side === null && Math.abs(x - x0) + Math.abs(y - y0) > 8) side = Math.abs(x - x0) > Math.abs(y - y0);
+    if (!side) return;
+    if (e.cancelable) e.preventDefault();
+    dx = x - x0; c.style.transform = 'translateX(' + dx + 'px) rotate(' + dx / 18 + 'deg)';
+    stamp.textContent = dx > 0 ? 'Done, delete it' : 'Keep for another day'; stamp.style.opacity = Math.min(1, Math.abs(dx) / 70);
+  }
+  function end(cancel) {
+    if (x0 === null) return; x0 = null;
+    var quick = Math.abs(dx) > 45 && Date.now() - t0 < 250;
+    if (!cancel && (Math.abs(dx) > c.offsetWidth * .3 || quick)) { fly(dx > 0 ? 1 : -1); return; }
+    c.style.transition = 'transform .2s'; c.style.transform = ''; stamp.style.opacity = 0;
+  }
+  c.addEventListener('touchstart', function (e) { if (e.touches.length === 1) start(e.touches[0].clientX, e.touches[0].clientY); });
+  c.addEventListener('touchmove', function (e) { move(e.touches[0].clientX, e.touches[0].clientY, e); }, { passive: false });
+  c.addEventListener('touchend', function (e) { if (side && e.cancelable) e.preventDefault(); end(); });
+  c.addEventListener('touchcancel', function () { end(true); });
+  c.addEventListener('mousedown', function (e) {
+    start(e.clientX, e.clientY);
+    function mm(v) { move(v.clientX, v.clientY, v); }
+    function mu() { document.removeEventListener('mousemove', mm); document.removeEventListener('mouseup', mu); end(); }
+    document.addEventListener('mousemove', mm); document.addEventListener('mouseup', mu);
+  });
+}
+function pick(n, chosen, cancel) {
+  var t = today(), first = monthStart(plus(t, 1));
+  hush();
+  (function show() {
+    var s = screen('pick'), nav = el('div', 'nav'), mo = date(first).getMonth();
+    bar(s, 'Which day?', btn('btn', 'Back', cancel));
+    var a = btn('arrow', '', function () { first = shiftMonth(first, -1); show(); }), b = btn('arrow', '', function () { first = shiftMonth(first, 1); show(); });
+    a.innerHTML = $('prev').innerHTML; b.innerHTML = $('next').innerHTML;
+    a.setAttribute('aria-label', 'Previous month'); b.setAttribute('aria-label', 'Next month');
+    if (first <= monthStart(t)) a.style.visibility = 'hidden';
+    nav.appendChild(a); nav.appendChild(el('b', '', MONTH[mo] + ' ' + first.slice(0, 4))); nav.appendChild(b); s.appendChild(nav);
+    s.appendChild(heads());
+    grid(first, function (d, inside) {
+      var c = btn('day' + (d === t ? ' now' : ''), date(d).getDate(), function () { chosen(d); });
+      c.setAttribute('aria-label', long(d)); c.disabled = d < t; if (!inside && c.disabled) c.style.visibility = 'hidden';
+      return c;
+    }).forEach(function (w) { s.appendChild(w); });
+    s.appendChild(el('p', 'say', 'Tap the day this note matters. It will come up again in that day’s review.'));
+    keys = function (e) { if (e.key === 'Escape') cancel(); };
+  })();
+}
+
+// ---- how it works, and a copy of the notes
+function apple() { return /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); }
+function needsHome() { return apple() && !navigator.standalone; }
+function help() {
+  var s = screen('how');
+  bar(s, 'How it works', btn('btn', 'Back', close));
+  function h(x) { s.appendChild(el('h2', '', x)); }
+  function p(x) { s.appendChild(el('p', '', x)); }
+  function ol(a) { var o = el('ol'); a.forEach(function (x) { o.appendChild(el('li', '', x)); }); s.appendChild(o); }
+  if (needsHome()) {
+    h('First, put it on your Home Screen');
+    ol(['In Safari, tap the Share button (the square with an arrow).', 'Tap Add to Home Screen, then Add.', 'Open WordKeeper from its new picture and write your notes there.']);
+    p('This matters because Safari can clear a website’s notes after about a week without a visit. The Home Screen app keeps them, and works without internet.');
+  }
+  h('Each day');
+  ol(['In the morning, open it and look at your day.', 'All day, tap Add note when something happens or you say you will do something.', 'In the evening, tap Review. Put each note in your schedule and swipe right to delete it, or swipe left and choose the day it matters.']);
+  p('A note you haven’t reviewed stays on the board until you do. “2 of 5” means the second of five notes made that day.');
+  h('Colors show the day it was made');
+  var k = el('div', 'key'); DAY.forEach(function (d, i) { var x = el('span'), c = el('i'); c.style.background = COLOR[i]; x.appendChild(c); x.appendChild(document.createTextNode(d)); k.appendChild(x); }); s.appendChild(k);
+  h('Symbols show the month');
+  k = el('div', 'key'); MONTH.forEach(function (m, i) { var x = el('span'); x.appendChild(sym(i)); x.appendChild(document.createTextNode(m.length > 5 ? m.slice(0, 3) : m)); x.title = MNAME[i]; k.appendChild(x); }); s.appendChild(k);
+  h('Keep a copy');
+  p('Your notes stay on this phone only. To move them to another phone, copy them, send the copy to yourself, and paste it below on the new one.');
+  var box = el('textarea'); box.placeholder = 'Paste a copy here'; box.setAttribute('aria-label', 'Copy of your notes');
+  var w = el('div', 'two');
+  w.appendChild(btn('btn yellow', 'Copy my notes', function () {
+    box.value = JSON.stringify({ wordkeeper: 1, notes: S.notes, made: S.made }); box.focus(); box.setSelectionRange(0, box.value.length);
+    var ok = false; try { ok = document.execCommand('copy'); } catch (e) {}
+    toast(ok ? 'Copied. Paste it in a message to yourself.' : 'Hold the text in the box and tap Copy.');
+  }));
+  w.appendChild(btn('btn blue', 'Put notes back', function () {
+    var r = null; try { r = clean(JSON.parse(box.value)); } catch (e) {}
+    if (!r) { toast('That is not a WordKeeper copy. Paste all of it.'); return; }
+    var before = JSON.stringify(S), have = {}, count = 0;
+    S.notes.forEach(function (n) { have[n.id] = 1; });
+    r.notes.forEach(function (n) { if (!have[n.id]) { S.notes.push(n); count++; } });
+    Object.keys(r.made).forEach(function (d) { S.made[d] = Math.max(S.made[d] || 0, r.made[d]); });
+    if (!save()) { S = JSON.parse(before); return; }
+    box.value = ''; toast(count + (count === 1 ? ' note' : ' notes') + ' added');
+  }));
+  s.appendChild(box); s.appendChild(w);
+  p('From Carrier Inspiration Ministries.');
+  keys = function (e) { if (e.key === 'Escape') close(); };
+}
+
+$('add').onclick = function () { hush(); write(); };
+$('review').onclick = review;
+$('help').onclick = help;
+$('prev').onclick = function () { step(-1); };
+$('next').onclick = function () { step(1); };
+$('toggle').onclick = function () { S.view = S.view === 'm' ? 'w' : 'm'; save(); calendar(); };
+$('range').onclick = function () { anchor = today(); calendar(); };
+document.addEventListener('keydown', function (e) { if (keys) keys(e); });
+function wake() { // a new day may have started while the app was in the background
+  var t = today();
+  if (t !== lastDay) { lastDay = t; anchor = t; if (!$('layer').firstChild) draw(); }
+}
+document.addEventListener('visibilitychange', wake); window.addEventListener('focus', wake); setInterval(wake, 30000);
+window.addEventListener('resize', function () { if (!$('layer').firstChild) calendar(); });
+window.addEventListener('storage', function (e) { if (e.key === KEY && !$('layer').firstChild) { S = load(); draw(); } });
+draw();
+if (broken) toast('This browser is not saving notes. Turn off Private Browsing.');
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
+})();
