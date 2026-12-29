@@ -1,7 +1,7 @@
 // Opens from the phone's saved copy, then fetches a newer one for next time.
 // Raise the number in CACHE with every change, so phones notice it.
 // Other apps on this website keep their own caches, so only "wordkeeper-" ones are touched.
-const CACHE = 'wordkeeper-v7';
+const CACHE = 'wordkeeper-v8';
 const FILES = ['./', 'app.css', 'app.js', 'hand.woff2', 'manifest.webmanifest', 'icon-192.png', 'apple-touch-icon.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE)
@@ -16,7 +16,9 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;
-  const key = e.request.mode === 'navigate' ? './' : e.request;
+  const page = url.pathname.replace(/index\.html$/, '') === new URL('./', location).pathname;
+  if (e.request.mode === 'navigate' && !page) return; // another file opened by itself must not replace the start page
+  const key = page ? './' : e.request;
   const fresh = fetch(e.request.url, { cache: 'no-cache' }).then(r => {
     if (!r.ok) return r;
     const copy = r.clone();

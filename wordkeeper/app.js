@@ -66,6 +66,40 @@ function clean(o) {
   r.view = o.view === 'm' ? 'm' : 'w';
   return r;
 }
+// The save code every app of the ministry can share. Copy this block into an app (plain JavaScript, works from about iOS 11).
+// A code is one line:  CIM1.<app>.<base64 of the app's JSON>.<8 check digits>
+// Storehouse (/storehouse/) keeps codes from any app that uses it. SpelldaSpeech also has its own older code, SDS1...
+var SaveCode = {
+  sum: function (s) { var h = 2166136261; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return ('0000000' + (h >>> 0).toString(16)).slice(-8); },
+  pack: function (app, data) { var b = btoa(unescape(encodeURIComponent(JSON.stringify(data)))).replace(/=+$/, ''); return 'CIM1.' + app + '.' + b + '.' + SaveCode.sum(app + b); },
+  // Finds this app's code in any text, also between other apps' codes or split over lines. Gives its data, or null.
+  find: function (app, text) {
+    var tries = [text, text.replace(/\s+/g, '')];
+    for (var t = 0; t < 2; t++) {
+      var re = new RegExp('CIM1\\.' + app + '\\.([A-Za-z0-9+/]+)\\.([0-9a-f]{8})', 'g'), m, got = null;
+      while ((m = re.exec(tries[t]))) if (SaveCode.sum(app + m[1]) === m[2]) { try { got = JSON.parse(decodeURIComponent(escape(atob(m[1])))); } catch (e) {} }
+      if (got) return got;
+    }
+    return null;
+  },
+  // Call straight from a tap. yes() when copied, no() when the phone refused.
+  copy: function (text, yes, no) {
+    var a = document.createElement('textarea'), ok = false;
+    a.value = text; a.readOnly = true; a.style.cssText = 'position:fixed;top:0;left:0;opacity:0;font-size:16px';
+    document.body.appendChild(a); a.select(); a.setSelectionRange(0, text.length);
+    try { ok = document.execCommand('copy'); } catch (e) {}
+    document.body.removeChild(a);
+    if (ok) return yes();
+    if (!navigator.clipboard || !navigator.clipboard.writeText) return no();
+    navigator.clipboard.writeText(text).then(yes, no);
+  },
+  // Call straight from a tap. An iPhone then shows a small "Paste" bubble. no() when it can't be read: show a box to paste into.
+  paste: function (yes, no) {
+    if (!navigator.clipboard || !navigator.clipboard.readText) return no();
+    navigator.clipboard.readText().then(yes, no);
+  }
+};
+
 var broken = false;
 function load() {
   var raw = null;
@@ -152,6 +186,55 @@ function monthKey(m) {
   ok.focus(); box.scrollTop = 0;
 }
 
+// ---- save code, kept in the Storehouse app (/storehouse/)
+var PUT = 'cim.put.wordkeeper'; // on Android, Storehouse leaves a code here for WordKeeper to pick up
+function readCode(text) { // a save code, or the plain copy that the first version made
+  var r = clean(SaveCode.find('wordkeeper', text));
+  if (!r) { try { r = clean(JSON.parse(text)); } catch (e) {} }
+  return r;
+}
+function join(r) { // adds what is missing, and never changes or removes a note
+  var before = JSON.stringify(S), have = {}, count = 0;
+  S.notes.forEach(function (n) { have[n.id] = 1; });
+  r.notes.forEach(function (n) { if (!have[n.id]) { S.notes.push(n); count++; } });
+  Object.keys(r.made).forEach(function (d) { S.made[d] = Math.max(S.made[d] || 0, r.made[d]); });
+  if (!save()) { S = JSON.parse(before); return false; }
+  toast(count ? count + (count === 1 ? ' note is' : ' notes are') + ' back.' : 'Your notes are already here.');
+  return true;
+}
+function intake() {
+  var text = null;
+  try { text = localStorage.getItem(PUT); } catch (e) {}
+  if (!text) return;
+  var r = readCode(text);
+  if (r && !join(r)) return; // not saved: leave the code for the next try
+  if (!r) toast('The code from Storehouse could not be read.');
+  try { localStorage.removeItem(PUT); } catch (e) {}
+}
+function keepCode() {
+  if (!S.notes.length) { toast('There are no notes to save yet.'); return; }
+  var c = SaveCode.pack('wordkeeper', { wordkeeper: 1, notes: S.notes, made: S.made });
+  SaveCode.copy(c, function () { toast('Copied. Now open Storehouse and tap Store a code.'); }, function () {
+    help(); var b = $('paste'); b.value = c; b.scrollIntoView(); b.focus(); b.setSelectionRange(0, c.length);
+    toast('Hold the text in the box and tap Copy.');
+  });
+}
+function putBack() {
+  var b = $('paste');
+  function use(text) {
+    var r = readCode(text);
+    if (!r) { toast('No WordKeeper code found. Copy it in Storehouse first.'); return; }
+    if (!join(r)) return;
+    if (b) b.value = '';
+    if (!$('layer').firstChild) draw();
+  }
+  if (b && b.value.trim()) { use(b.value); return; }
+  SaveCode.paste(use, function () {
+    if (!$('paste')) help();
+    $('paste').scrollIntoView(); $('paste').focus(); toast('Paste your code in the box, then tap Put my notes back.');
+  });
+}
+
 // ---- main screen
 // Large for 1 to 3 notes, medium up to 6, small up to 12, and past 12 the board scrolls.
 // Each is as big as the screen allows, so three across are smaller than two.
@@ -181,14 +264,17 @@ function fit(count) {
   [].forEach.call(b.querySelectorAll('.words'), function (x) { x.style.lineHeight = line + 'px'; x.style.padding = '1px 0 0'; x.style.maxHeight = room + 1 + 'px'; });
 }
 function draw() {
+  intake();
   var t = today(), list = open(t), board = $('board');
   $('today').textContent = long(t);
   board.textContent = '';
   if (!list.length) board.appendChild(el('div', 'empty', S.made[t] ? 'Every note is reviewed. Add another when something comes up.' : 'What did you say you would do today? Tap Add note and write it down.'));
+  // only in an app that has never held a note, such as one just installed again
+  if (!S.notes.length && !Object.keys(S.made).length) board.appendChild(btn('back', 'Had notes before? Put my notes back', putBack));
   list.forEach(function (n) { board.appendChild(slot(n)); });
   fit(list.length);
   $('review').textContent = list.length ? 'Review (' + list.length + ')' : 'Review';
-  $('help').textContent = needsHome() ? 'Keep your notes safe: add to Home Screen' : 'How it works';
+  $('help').textContent = needsHome() ? 'Add to Home Screen' : 'How it works';
   calendar();
 }
 function tiny() { return window.innerHeight <= 600; }
@@ -431,24 +517,12 @@ function help() {
   h('Symbols show the month');
   s.appendChild(symbols(monthKey)); p('Tap a symbol to read why it was chosen.');
   h('Keep a copy');
-  p('Your notes stay on this phone only. To move them to another phone, copy them, send the copy to yourself, and paste it below on the new one.');
-  var box = el('textarea'); box.placeholder = 'Paste a copy here'; box.setAttribute('aria-label', 'Copy of your notes');
+  p('Your notes stay on this phone only. Tap Save my code, then store the code in the Storehouse app. If WordKeeper is ever removed, or you change phones, copy the code from Storehouse and tap Put my notes back.');
+  p('The code holds your notes, so share it only with someone who may read them. It is a copy of this moment, so save a new one now and then.');
+  var box = el('textarea'); box.id = 'paste'; box.placeholder = 'If the button can’t paste by itself, paste your code here'; box.setAttribute('aria-label', 'Save code');
   var w = el('div', 'two');
-  w.appendChild(btn('btn yellow', 'Copy my notes', function () {
-    box.value = JSON.stringify({ wordkeeper: 1, notes: S.notes, made: S.made }); box.focus(); box.setSelectionRange(0, box.value.length);
-    var ok = false; try { ok = document.execCommand('copy'); } catch (e) {}
-    toast(ok ? 'Copied. Paste it in a message to yourself.' : 'Hold the text in the box and tap Copy.');
-  }));
-  w.appendChild(btn('btn blue', 'Put notes back', function () {
-    var r = null; try { r = clean(JSON.parse(box.value)); } catch (e) {}
-    if (!r) { toast('That is not a WordKeeper copy. Paste all of it.'); return; }
-    var before = JSON.stringify(S), have = {}, count = 0;
-    S.notes.forEach(function (n) { have[n.id] = 1; });
-    r.notes.forEach(function (n) { if (!have[n.id]) { S.notes.push(n); count++; } });
-    Object.keys(r.made).forEach(function (d) { S.made[d] = Math.max(S.made[d] || 0, r.made[d]); });
-    if (!save()) { S = JSON.parse(before); return; }
-    box.value = ''; toast(count + (count === 1 ? ' note' : ' notes') + ' added');
-  }));
+  w.appendChild(btn('btn yellow', 'Save my code', keepCode));
+  w.appendChild(btn('btn blue', 'Put my notes back', putBack));
   s.appendChild(box); s.appendChild(w);
   p('From Carrier Inspiration Ministries.');
   keys = function (e) { if (e.key === 'Escape') close(); };
@@ -457,6 +531,8 @@ function help() {
 $('add').onclick = function () { hush(); write(); };
 $('review').onclick = review;
 $('help').onclick = help;
+$('code').onclick = keepCode;
+$('toast').onclick = hush; // it sits over the bottom buttons, so a tap clears it
 $('prev').onclick = function () { step(-1); };
 $('next').onclick = function () { step(1); };
 $('toggle').onclick = function () { S.view = S.view === 'm' ? 'w' : 'm'; save(); calendar(); };
@@ -468,7 +544,7 @@ function wake() { // a new day may have started while the app was in the backgro
 }
 document.addEventListener('visibilitychange', wake); window.addEventListener('focus', wake); setInterval(wake, 30000);
 window.addEventListener('resize', function () { if (!$('layer').firstChild) draw(); });
-window.addEventListener('storage', function (e) { if (e.key === KEY && !$('layer').firstChild) { S = load(); draw(); } });
+window.addEventListener('storage', function (e) { if ($('layer').firstChild) return; if (e.key === KEY) S = load(); if (e.key === KEY || e.key === PUT) draw(); });
 draw();
 if (broken) toast('This browser is not saving notes. Turn off Private Browsing.');
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});
