@@ -3,11 +3,10 @@
 (function () {
 'use strict';
 var KEY = 'wordkeeper.v1';
-var LETTER = ['M', 'T', 'W', 'TH', 'F', 'SA', 'SU'];
+var LETTER = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
 var DAY = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 var COLOR = ['#ffe24d', '#ff9cc8', '#a5e06a', '#84cdff', '#ffb055', '#cdb2ff', '#ffffff'];
 var MONTH = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-var MNAME = ['Sunrise', 'Heart', 'Sprout', 'Cross', 'Flower', 'Fish', 'Flame', 'Wheat', 'Book', 'Grapes', 'Rain', 'Star'];
 var P = function (d, f) { return '<path d="' + d + '" fill="' + f + '"/>'; };
 var C = function (x, y, r, f) { return '<circle cx="' + x + '" cy="' + y + '" r="' + r + '" fill="' + f + '"/>'; };
 var L = function (d, c, w) { return '<path d="' + d + '" fill="none" stroke="' + c + '" stroke-width="' + w + '" stroke-linecap="round" stroke-linejoin="round"/>'; };
@@ -89,16 +88,38 @@ function note(n, tag, big, words) {
   var c = el(tag, 'note' + (big ? ' big' : '')), a = el('div', 'row'), b = el('div', 'row');
   c.style.background = COLOR[wd(n.day)];
   a.appendChild(el('span', '', short(n.day) + ', ' + n.day.slice(0, 4)));
-  a.appendChild(sym(date(n.day).getMonth()));
+  var mo = date(n.day).getMonth(), k = btn('symbtn', null, function (e) { e.stopPropagation(); monthKey(mo); });
+  k.setAttribute('aria-label', MONTH[mo] + '. What the symbols mean'); k.appendChild(sym(mo)); a.appendChild(k);
   b.appendChild(el('span', '', LETTER[wd(n.day)]));
-  b.appendChild(el('span', '', n.n + ' of ' + Math.max(n.n, S.made[n.day] || 0)));
+  b.appendChild(el('span', 'num', n.n + ' of ' + Math.max(n.n, S.made[n.day] || 0)));
   c.appendChild(a); c.appendChild(words || el('div', 'words', n.text)); c.appendChild(b);
   return c;
 }
 function slot(n) {
-  var s = el('div', 'slot'), q = el('div', 'sq'), c = note(n, 'button');
-  c.type = 'button'; c.onclick = function () { look(n); };
+  var s = el('div', 'slot'), q = el('div', 'sq'), c = note(n, 'div');
+  // Not a <button>: older iPhones shrink the rows inside one, which pushed the number to the left.
+  c.setAttribute('role', 'button'); c.tabIndex = 0; c.onclick = function () { look(n); };
+  c.onkeydown = function (e) { if (e.target === c && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); c.onclick(); } };
   q.appendChild(c); s.appendChild(q); return s;
+}
+
+// the month key, on top of whatever is open, so a note being written is not lost
+function symbols() {
+  var k = el('div', 'key');
+  MONTH.forEach(function (m, i) { var x = el('span'); x.appendChild(sym(i)); x.appendChild(document.createTextNode(m.length > 5 ? m.slice(0, 3) : m)); k.appendChild(x); });
+  return k;
+}
+function monthKey(m) {
+  var s = $('pop'), box = el('div', 'box'), k = symbols(), top = el('div', 'one'), from = document.activeElement;
+  function shut() { s.textContent = ''; s.className = ''; if (from && from.focus && document.contains(from) && from.tagName !== 'TEXTAREA') from.focus(); }
+  k.childNodes[m].className = 'this';
+  top.appendChild(sym(m)); top.appendChild(el('b', '', MONTH[m]));
+  box.appendChild(top); box.appendChild(el('p', '', 'The symbol shows the month the note was made.')); box.appendChild(k);
+  var ok = btn('btn yellow', 'Close', shut); box.appendChild(ok);
+  s.textContent = ''; s.appendChild(box); s.className = 'on';
+  s.onclick = function (e) { if (e.target === s) shut(); };
+  s.onkeydown = function (e) { e.stopPropagation(); if (e.key === 'Escape') shut(); };
+  ok.focus();
 }
 
 // ---- main screen
@@ -340,7 +361,7 @@ function help() {
   h('Colors show the day it was made');
   var k = el('div', 'key'); DAY.forEach(function (d, i) { var x = el('span'), c = el('i'); c.style.background = COLOR[i]; x.appendChild(c); x.appendChild(document.createTextNode(d)); k.appendChild(x); }); s.appendChild(k);
   h('Symbols show the month');
-  k = el('div', 'key'); MONTH.forEach(function (m, i) { var x = el('span'); x.appendChild(sym(i)); x.appendChild(document.createTextNode(m.length > 5 ? m.slice(0, 3) : m)); x.title = MNAME[i]; k.appendChild(x); }); s.appendChild(k);
+  s.appendChild(symbols());
   h('Keep a copy');
   p('Your notes stay on this phone only. To move them to another phone, copy them, send the copy to yourself, and paste it below on the new one.');
   var box = el('textarea'); box.placeholder = 'Paste a copy here'; box.setAttribute('aria-label', 'Copy of your notes');
@@ -383,5 +404,9 @@ window.addEventListener('storage', function (e) { if (e.key === KEY && !$('layer
 draw();
 if (broken) toast('This browser is not saving notes. Turn off Private Browsing.');
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});
+if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
+  // a newer version just arrived: show it, unless something is open
+  navigator.serviceWorker.addEventListener('controllerchange', function () { if (!$('layer').firstChild && !$('pop').firstChild) location.reload(); });
+}
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
 })();
