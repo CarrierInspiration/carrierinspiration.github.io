@@ -23,7 +23,7 @@ var APPS = {
 var TOPICS = [
   ['Education', ['spelldaspeech', ['Living Words', 'Learn to write by hand']], '../education/#map', 'See the map'],
   ['Zambian Disciple Movement', ['wordkeeper', ['Number Your Days', 'Plan your day'], ['Count the Cost', 'Plan your money']], '../disciple-movement/', 'See the map'],
-  ['Project PNEUMA', [], '../pneuma/', 'See the page', 'The coin earned by serving'],
+  ['Project PNEUMA', [['Vessel', 'Where donors and ministry workers meet']], '../pneuma/', 'See the page', 'The coin earned by serving'],
   ['Clayworks', [['Clay course', 'Learn to work with clay', '../clayworks/learn/']], '../clayworks/', 'See the page'],
   ['Digital Business Setup', [], '../#business', 'See the page', 'Put a small business online'],
   ['Website', ['quest']] // see SHOW
@@ -353,7 +353,7 @@ function draw() {
     return c;
   }
   function soon(x) {
-    var c = el(x[2] ? 'a' : 'div', x[2] ? 'app' : 'app soon'), w = el('div'), i = el('i', '', x[0].charAt(0)); i.setAttribute('aria-hidden', 'true');
+    var c = el(x[2] ? 'a' : 'div', x[2] ? 'app' : 'app soon'), w = el('div'), i = el('img'); i.src = x[0].toLowerCase().replace(/ /g, '-') + '.png'; i.alt = ''; // drawn by ../icons/make.py
     c.appendChild(i); w.appendChild(el('b', '', x[0])); w.appendChild(el('span', '', x[1])); if (!x[2]) w.appendChild(el('span', 'later', 'Coming soon')); c.appendChild(w);
     if (x[2]) { c.href = x[2]; c.insertAdjacentHTML('beforeend', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 4 8 8-8 8"/></svg>'); }
     return c;
