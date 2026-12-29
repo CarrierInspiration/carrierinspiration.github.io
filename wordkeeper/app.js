@@ -223,7 +223,7 @@ function months(now) { // all twelve, each with both reasons
 }
 function monthKey(m) {
   var s = $('pop'), box = el('div', 'box'), list = months(m), from = document.activeElement;
-  function shut() { s.textContent = ''; s.className = ''; if (from && from.focus && document.contains(from) && from.tagName !== 'TEXTAREA') from.focus(); }
+  function shut() { s.textContent = ''; s.className = ''; renew(); if (from && from.focus && document.contains(from) && from.tagName !== 'TEXTAREA') from.focus(); }
   list.insertBefore(el('p', 'tip', 'The symbol on a note shows the month it was made.'), list.firstChild);
   box.appendChild(list);
   var ok = btn('btn yellow', 'Close', shut); box.appendChild(ok);
@@ -263,7 +263,7 @@ function keepCode() {
   // where Storehouse shares this storage it reads the notes itself; anywhere else the code has to be copied
   if (SaveCode.inside('wordkeeper')) { if (save()) SaveCode.go('wordkeeper'); return; }
   var c = SaveCode.pack('wordkeeper', { wordkeeper: 1, notes: S.notes, made: S.made });
-  SaveCode.copy(c, function () { toast('Copied. Now go to your Home Screen, open the Carrier Inspiration app (the tree) and tap Store a code. Open WordKeeper from inside the Carrier Inspiration app and it saves itself.'); }, function () {
+  SaveCode.copy(c, function () { toast('Copied. Now open the Carrier Inspiration app (the tree) and tap Store a code.'); }, function () {
     help(); var b = $('paste'); b.value = c; b.scrollIntoView(); b.focus(); b.setSelectionRange(0, c.length);
     toast('Hold the text in the box and tap Copy.');
   });
@@ -380,6 +380,8 @@ function calendar() {
 function step(by) { anchor = S.view === 'm' ? shiftMonth(anchor, by) : plus(anchor, 7 * by); calendar(); }
 
 // ---- full screens
+var stale = false;
+function renew() { if (stale && !$('layer').firstChild && !$('pop').firstChild) { stale = false; location.reload(); } }
 var back, keys = null;
 function screen(cls) {
   var l = $('layer'), s = el('div', 'screen ' + (cls || ''));
@@ -389,7 +391,7 @@ function screen(cls) {
   return s;
 }
 function close() {
-  $('layer').textContent = ''; keys = null; $('app').removeAttribute('aria-hidden'); window.scrollTo(0, 0); draw();
+  $('layer').textContent = ''; keys = null; $('app').removeAttribute('aria-hidden'); window.scrollTo(0, 0); draw(); renew();
   if (back && back.id && $(back.id)) $(back.id).focus();
 }
 function bar(s, title, left, right) {
@@ -554,16 +556,15 @@ function help() {
   function p(x) { s.appendChild(el('p', '', x)); }
   function ol(a) { var o = el('ol'); a.forEach(function (x) { o.appendChild(el('li', '', x)); }); s.appendChild(o); }
   if (needsHome()) {
-    h('First, put the Carrier Inspiration app on your Home Screen');
-    ol(['Tap Get the Carrier Inspiration app, just below.', 'Tap the Share button (the square with an arrow), then Add to Home Screen, then Add.', 'Open the tree on your Home Screen, open WordKeeper inside it, and write your notes there.']);
-    var get = el('a', 'get', 'Get the Carrier Inspiration app'); get.href = '../app/'; s.appendChild(get);
-    p('This matters because Safari can clear a website’s notes after about a week without a visit. The app keeps them, and works without internet. If you already have notes here, tap Save my code before you go.');
+    h('First, put the app on your Home Screen');
+    ol(['In Safari, tap the Share button (the square with an arrow).', 'Tap Add to Home Screen, then Add. You get the Carrier Inspiration app, with the tree.', 'Open the tree, open WordKeeper in it, and write your notes there.']);
+    p('This matters because Safari can clear a website’s notes after about a week without a visit. The app keeps them, and works without internet. If you already wrote notes here, tap Save my code first, then tap Store a code in the app.');
   }
   h('Each day');
   ol(['In the morning, open it and look at your day.', 'All day, tap Add note when something happens or you say you will do something.', 'In the evening, tap Review. Put each note in your schedule and swipe right to delete it, or swipe left and choose the day it matters.']);
   p('A note you haven’t reviewed stays on the board until you do. “2 of 5” means the second of five notes made that day.');
   h('Keep a copy');
-  p(SaveCode.inside('wordkeeper') ? 'WordKeeper saves itself in the Carrier Inspiration app after every change. You don’t need to tap anything.' : 'Open WordKeeper from inside the Carrier Inspiration app and it saves itself after every change. From its own picture, it can’t.');
+  p(SaveCode.inside('wordkeeper') ? 'WordKeeper saves itself in the Carrier Inspiration app after every change. You don’t need to tap anything.' : 'Open WordKeeper in the Carrier Inspiration app and it saves itself after every change.');
   p('Your notes stay on this phone only. Tap Save my code, then store the code in the Carrier Inspiration app. If WordKeeper is ever removed, or you change phones, copy the code from there and tap Put my notes back.');
   p('The code holds your notes, so share it only with someone who may read them. It is a copy of this moment, so save a new one now and then.');
   var box = el('textarea'); box.id = 'paste'; box.placeholder = 'If the button can’t paste by itself, paste your code here'; box.setAttribute('aria-label', 'Save code');
@@ -602,9 +603,12 @@ window.addEventListener('storage', function (e) { if ($('layer').firstChild) ret
 draw(); autosave();
 if (broken) toast('This browser is not saving notes. Turn off Private Browsing.');
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});
-if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
-  // a newer version just arrived: show it, unless something is open
-  navigator.serviceWorker.addEventListener('controllerchange', function () { if (!$('layer').firstChild && !$('pop').firstChild) location.reload(); });
+if ('serviceWorker' in navigator) {
+  // a newer version just arrived: show it, or wait until the open note or menu is closed
+  if (navigator.serviceWorker.controller) navigator.serviceWorker.addEventListener('controllerchange', function () { stale = true; renew(); });
+  navigator.serviceWorker.register('sw.js').then(function (reg) {
+    // an app on the Home Screen can stay open for days, so look again each time it comes back
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) reg.update().catch(function () {}); });
+  }).catch(function () {});
 }
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
 })();
