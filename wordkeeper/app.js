@@ -87,6 +87,17 @@ var SaveCode = {
     }
     return null;
   },
+  // True when this app was opened from inside Storehouse on an iPhone, which then holds this app's storage too.
+  housed: function () { try { return sessionStorage.getItem('cim.house') === '1'; } catch (e) { return false; } },
+  // True when Storehouse can read this app's storage: opened inside it, or not on an Apple device that keeps installed apps apart.
+  // False for an iPhone app with its own picture: a link to Storehouse would open another copy there, so copy the code instead.
+  inside: function () {
+    var ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    var dock = /Mac/.test(navigator.platform) && !/Chrome|Firefox/.test(navigator.userAgent) && window.matchMedia && matchMedia('(display-mode: standalone)').matches; // Safari's apps in the Mac Dock
+    return SaveCode.housed() || !(ios || dock);
+  },
+  // Goes to Storehouse, which then stores this app by itself.
+  go: function (app) { location.href = '../storehouse/#saved=' + app; },
   // Call straight from a tap. yes() when copied, no() when the phone refused.
   copy: function (text, yes, no) {
     var a = document.createElement('textarea'), ok = false;
@@ -210,8 +221,10 @@ function intake() {
 }
 function keepCode() {
   if (!S.notes.length) { toast('There are no notes to save yet.'); return; }
+  // where Storehouse shares this storage it reads the notes itself; anywhere else the code has to be copied
+  if (SaveCode.inside('wordkeeper')) { if (save()) SaveCode.go('wordkeeper'); return; }
   var c = SaveCode.pack('wordkeeper', { wordkeeper: 1, notes: S.notes, made: S.made });
-  SaveCode.copy(c, function () { toast('Copied. Now open Storehouse and tap Store a code.'); }, function () {
+  SaveCode.copy(c, function () { toast('Copied. Now go to your Home Screen, open Storehouse and tap Store a code.'); }, function () {
     help(); var b = $('paste'); b.value = c; b.scrollIntoView(); b.focus(); b.setSelectionRange(0, c.length);
     toast('Hold the text in the box and tap Copy.');
   });
@@ -529,6 +542,9 @@ $('add').onclick = function () { hush(); write(); };
 $('review').onclick = review;
 $('help').onclick = help;
 $('code').onclick = keepCode;
+if (SaveCode.housed()) { // opened inside Storehouse, where there is no back button
+  var home = el('a', '', 'Storehouse'); home.href = '../storehouse/'; $('foot').insertBefore(home, $('foot').firstChild);
+}
 $('toast').onclick = hush; // it sits over the bottom buttons, so a tap clears it
 $('prev').onclick = function () { step(-1); };
 $('next').onclick = function () { step(1); };
