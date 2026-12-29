@@ -18,11 +18,11 @@
 <main id="main">
   <header><img src="../app/icon-192.png" alt=""><h1>Carrier Inspiration <small>Ministries</small></h1></header>
   <div class="card note" id="move" hidden>
-    <b>Storehouse is now the Carrier Inspiration app</b>
+    <b>Storehouse is now the CIM App</b>
     <ol>
       <li id="s1">Tap Copy my codes below.</li>
       <li>In Safari, open carrierinspiration.github.io, tap Share, then Add to Home Screen.</li>
-      <li id="s2">Open the tree on your Home Screen and tap Store a code. Check that everything is there.</li>
+      <li id="s2">Open the CIM App, the tree on your Home Screen, and tap Store a code. Check that everything is there.</li>
       <li>Remove this old Storehouse picture.</li>
     </ol>
     <button id="copy" class="btn wide">Copy my codes</button>
@@ -31,7 +31,7 @@
   </div>
   <p id="wait" hidden>Connect to the internet once, then open this again. <a href="../app/">Open the app</a></p>
 </main>
-<noscript><a href="../app/">Open the Carrier Inspiration app</a></noscript>
+<noscript><a href="../app/">Open the CIM App</a></noscript>
 <script>
 (function () {
   function $(i) { return document.getElementById(i); }
@@ -52,7 +52,7 @@
   $('copy').onclick = function () {
     var t = $('text'), ok = false; t.value = codes.join('\n'); t.hidden = false; t.focus(); t.setSelectionRange(0, t.value.length);
     try { ok = document.execCommand('copy'); } catch (e) {}
-    function yes() { t.hidden = true; $('done').textContent = 'Copied. Now add the tree, open it and tap Store a code.'; }
+    function yes() { t.hidden = true; $('done').textContent = 'Copied. Now add the CIM App, open it and tap Store a code.'; }
     function no() { $('done').textContent = 'Hold the text below, tap Select All, then Copy.'; }
     if (ok) yes(); else if (n.clipboard && n.clipboard.writeText) n.clipboard.writeText(t.value).then(yes, no); else no();
   };

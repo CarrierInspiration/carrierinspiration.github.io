@@ -243,7 +243,7 @@ function older(id) {
   end(d);
 }
 function spare() {
-  var t = bundle(), text = 'My Carrier Inspiration save codes, ' + new Date().toDateString() + '. To put them back, copy all of this, open the Carrier Inspiration app and tap Store a code.\n' + t;
+  var t = bundle(), text = 'My Carrier Inspiration save codes, ' + new Date().toDateString() + '. To put them back, copy all of this, open the CIM App and tap Store a code.\n' + t;
   function done() { S.spare = t; save(); draw(); }
   function plain() { copy(text, function () { done(); toast('Copied. Paste it into your Notes, or a message to yourself.'); }); }
   if (navigator.share) navigator.share({ text: text }).then(done, function (e) { if (!e || e.name !== 'AbortError') plain(); });
@@ -312,7 +312,7 @@ function getApp() {
   var n = el('div', 'card note'), u = navigator.userAgent, droid = /Android/.test(u), here = 'carrierinspiration.github.io/app/';
   // opened inside Facebook, WhatsApp and the like, which can't add an app to the phone
   var caged = /FBAN|FBAV|FB_IAB|Instagram|WhatsApp|Messenger|TikTok|musical_ly|BytedanceWebview|Snapchat|LinkedInApp|Twitter|; wv\)/.test(u) || (/iPhone|iPad|iPod/.test(u) && !/Safari\//.test(u));
-  n.id = 'get'; n.appendChild(el('b', '', 'Get the app'));
+  n.id = 'get'; n.appendChild(el('b', '', 'Get the CIM App'));
   if (caged && (IOS || droid)) {
     var to = IOS ? 'Safari' : 'Chrome';
     p(n, 'First, open this page in ' + to + '. Then it shows you what to tap.');
@@ -320,12 +320,12 @@ function getApp() {
     n.appendChild(btn(droid ? 'btn two wide' : 'btn wide', 'Copy the link', function () { copy('https://' + here, function () { toast('Copied. Open ' + to + ' and paste it at the top or bottom, where the address goes.'); }); }));
     return n;
   }
-  p(n, 'It’s free, and all our apps are inside it.');
+  p(n, 'This is the Carrier Inspiration Ministries app. It’s free, and all our apps are inside it.');
   if (ask) n.appendChild(btn('btn wide', 'Add to my phone', function () { var q = ask; ask = null; q.prompt(); draw(); }));
-  else if (IOS) guide(n, [['share', 'Tap the Share button, the square with an arrow. If you don’t see it, tap the three dots first.'], ['add', 'Scroll down and tap Add to Home Screen. Then tap Add.'], ['tree', 'Open the tree on your Home Screen.']]);
-  else if (droid) guide(n, [['dots', 'Tap the three dots at the top of the screen.'], ['add', 'Tap Add to Home screen or Install app. Then tap Install.'], ['tree', 'Open the tree on your Home screen.']]);
+  else if (IOS) guide(n, [['share', 'Tap the Share button, the square with an arrow. If you don’t see it, tap the three dots first.'], ['add', 'Scroll down and tap Add to Home Screen. Then tap Add.'], ['tree', 'Open the CIM App, the tree on your Home Screen.']]);
+  else if (droid) guide(n, [['dots', 'Tap the three dots at the top of the screen.'], ['add', 'Tap Add to Home screen or Install app. Then tap Install.'], ['tree', 'Open the CIM App, the tree on your Home screen.']]);
   else p(n, 'On your phone, open ' + here + ' and it shows you what to tap.');
-  if (IOS || droid) p(n, 'Already have it? Open the tree on your Home Screen.');
+  if (IOS || droid) p(n, 'Already have it? Look for the tree on your Home Screen.');
   return n;
 }
 function draw() {
@@ -334,10 +334,10 @@ function draw() {
   f.textContent = L.textContent = '';
   if (!installed()) { f.appendChild(getApp());
   } else if (IOS && OLD) {
-    n = el('div', 'card note'); n.appendChild(el('b', '', 'This app has a new picture: the tree'));
+    n = el('div', 'card note'); n.appendChild(el('b', '', 'This is now the CIM App, with the tree as its picture'));
     p(n, 'Everything works here already. If you’d like the tree on your Home Screen:');
-    ol(n, (has ? ['Tap Copy my saves below.'] : []).concat(['In Safari, open carrierinspiration.github.io, tap Share, then Add to Home Screen.'], has ? ['Open the tree and tap Store a code. Check that everything is there.'] : [], ['Remove the old Storehouse picture.']));
-    if (has) n.appendChild(btn('btn wide', 'Copy my saves', function () { load(); gather(); copy(bundle(), function () { toast('Copied. Now add the tree, open it and tap Store a code.'); }); }));
+    ol(n, (has ? ['Tap Copy my saves below.'] : []).concat(['In Safari, open carrierinspiration.github.io, tap Share, then Add to Home Screen.'], has ? ['Open the CIM App (the tree) and tap Store a code. Check that everything is there.'] : [], ['Remove the old Storehouse picture.']));
+    if (has) n.appendChild(btn('btn wide', 'Copy my saves', function () { load(); gather(); copy(bundle(), function () { toast('Copied. Now add the CIM App, open it and tap Store a code.'); }); }));
     f.appendChild(n);
   }
   function one(id) {
