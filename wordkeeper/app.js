@@ -323,7 +323,7 @@ function draw() {
   list.forEach(function (n) { board.appendChild(slot(n)); });
   fit(list.length);
   $('review').textContent = list.length ? 'Review (' + list.length + ')' : 'Review';
-  $('help').textContent = needsHome() ? 'Get the app' : 'How it works';
+  $('help').textContent = 'How it works';
   calendar();
 }
 function tiny() { return window.innerHeight <= 600; }
@@ -548,25 +548,19 @@ function pick(n, chosen, cancel) {
 
 // ---- how it works, and a copy of the notes
 function apple() { return /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); }
-function needsHome() { return !navigator.standalone && !(window.matchMedia && matchMedia('(display-mode: standalone)').matches) && (apple() || /Android/.test(navigator.userAgent)); }
 function help() {
   var s = screen('how');
   bar(s, 'How it works', btn('btn', 'Back', close));
   function h(x) { s.appendChild(el('h2', '', x)); }
   function p(x) { s.appendChild(el('p', '', x)); }
   function ol(a) { var o = el('ol'); a.forEach(function (x) { o.appendChild(el('li', '', x)); }); s.appendChild(o); }
-  if (needsHome()) {
-    h('First, get the CIM App');
-    p('It is free, and WordKeeper is inside it. The next page shows you what to tap.');
-    var get = el('a', 'btn', 'Get the CIM App'); get.href = '../app/#get'; get.style.cssText = 'display:block;text-align:center;text-decoration:none;color:inherit;margin:14px 0'; s.appendChild(get);
-    if (apple()) p('This matters because Safari can clear a website’s notes after about a week without a visit. The app keeps them, and works without internet. If you already wrote notes here, tap Save my progress first, then tap Restore progress in the app.');
-  }
   h('Each day');
   ol(['In the morning, open it and look at your day.', 'All day, tap Add note when something happens or you say you will do something.', 'In the evening, tap Review. Put each note in your schedule and swipe right to delete it, or swipe left and choose the day it matters.']);
   p('A note you haven’t reviewed stays on the board until you do. “2 of 5” means the second of five notes made that day.');
   h('Keep a copy');
   p(SaveCode.inside('wordkeeper') ? 'WordKeeper saves itself in the CIM App after every change. You don’t need to tap anything.' : 'Open WordKeeper in the CIM App and it saves itself after every change.');
   p(SaveCode.inside('wordkeeper') ? 'Your notes are in the app, on this phone only. In case you ever lose or change your phone, tap Save progress there and keep the code it copies. It holds your notes, so share it only with someone who may read them.' : 'To bring the notes from here into that app, tap Save my progress, then tap Restore progress in the app. What you copy holds your notes, so share it only with someone who may read them.');
+  if (apple() && !navigator.standalone) p('Safari can clear a website’s notes after about a week without a visit, so tap Save my progress often and keep what it copies.');
   var box = el('textarea'); box.id = 'paste'; box.placeholder = 'If the button can’t paste by itself, paste your code here'; box.setAttribute('aria-label', 'Save code');
   var w = el('div', 'two');
   w.appendChild(btn('btn yellow', 'Save my progress', keepCode));
@@ -576,7 +570,9 @@ function help() {
   var k = el('div', 'key'); DAY.forEach(function (d, i) { var x = el('span'), c = el('i'); c.style.background = COLOR[i]; x.appendChild(c); x.appendChild(document.createTextNode(d)); k.appendChild(x); }); s.appendChild(k);
   h('Symbols show the month');
   s.appendChild(months());
-  p('From Carrier Inspiration Ministries.');
+  var by = el('footer', 'by'), logo = el('img'), say = el('p', '', 'Brought to you by ');
+  logo.src = '../app/ministry-logo.png'; logo.width = 240; logo.height = 320; logo.alt = 'Carrier Inspiration Ministries logo';
+  say.appendChild(el('b', '', 'Carrier Inspiration Ministries')); by.appendChild(logo); by.appendChild(say); s.appendChild(by);
   keys = function (e) { if (e.key === 'Escape') close(); };
 }
 
