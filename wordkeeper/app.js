@@ -192,10 +192,10 @@ function draw() {
   calendar();
 }
 function tiny() { return window.innerHeight <= 600; }
-function minis(d, max) {
-  var m = el('div', 'minis'), l = onDay(d), show = l.length > max ? (tiny() && S.view === 'm' ? 0 : max - 1) : l.length;
+function minis(d, max, bare, skip) { // bare: past max, only the count fits. skip: a note to leave out
+  var m = el('div', 'minis'), l = onDay(d).filter(function (n) { return n !== skip; }), show = l.length > max ? (bare ? 0 : max - 1) : l.length;
   l.slice(0, show).forEach(function (n) { var i = el('i', 'mini'); i.style.background = COLOR[wd(n.day)]; m.appendChild(i); });
-  if (l.length > show) m.appendChild(el('span', '', (show ? '+' : '') + (l.length - show)));
+  if (l.length > show) m.appendChild(el('span', '', (show ? '+' : '') + (l.length - show) + (typeof bare === 'string' ? bare : '')));
   return m;
 }
 function heads() {
@@ -217,7 +217,7 @@ function grid(first, fill) {
 function cell(d, inside, max) {
   var n = onDay(d).length, b = btn('day' + (inside ? '' : ' out') + (d === today() ? ' now' : ''), null, function () { dayScreen(d); });
   b.setAttribute('aria-label', long(d) + ', ' + n + (n === 1 ? ' note' : ' notes'));
-  b.appendChild(el('span', '', date(d).getDate())); b.appendChild(minis(d, max));
+  b.appendChild(el('span', '', date(d).getDate())); b.appendChild(minis(d, max, tiny() && S.view === 'm'));
   return b;
 }
 function calendar() {
@@ -398,11 +398,13 @@ function pick(n, chosen, cancel) {
     nav.appendChild(a); nav.appendChild(el('b', '', MONTH[mo] + ' ' + first.slice(0, 4))); nav.appendChild(b); s.appendChild(nav);
     s.appendChild(heads());
     grid(first, function (d, inside) {
-      var c = btn('day' + (d === t ? ' now' : ''), date(d).getDate(), function () { chosen(d); });
-      c.setAttribute('aria-label', long(d)); c.disabled = d < t; if (!inside && c.disabled) c.style.visibility = 'hidden';
+      var c = btn('day' + (d === t ? ' now' : ''), null, function () { chosen(d); });
+      var on = onDay(d).filter(function (x) { return x !== n; }).length;
+      c.appendChild(el('span', '', date(d).getDate())); c.appendChild(minis(d, tiny() ? 3 : 6, ' notes', n));
+      c.setAttribute('aria-label', long(d) + (on ? ', ' + on + (on === 1 ? ' note' : ' notes') : '')); c.disabled = d < t; if (!inside && c.disabled) c.style.visibility = 'hidden';
       return c;
     }).forEach(function (w) { s.appendChild(w); });
-    s.appendChild(el('p', 'say', 'Tap the day this note matters. It will come up again in that day’s review.'));
+    s.appendChild(el('p', 'say', 'Tap the day this note matters. The little squares are notes already on that day.'));
     keys = function (e) { if (e.key === 'Escape') cancel(); };
   })();
 }

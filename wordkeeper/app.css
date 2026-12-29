@@ -84,7 +84,7 @@ textarea::placeholder{color:#1d1b2e;opacity:.6}
 .end p{font:28px/1.25 Hand,"Chalkboard SE",cursive;margin-bottom:12px}
 .end small{display:block;font-size:16px;margin-bottom:26px}
 .pick .week{height:52px;flex:none}
-.pick .day{font-size:18px;justify-content:center;border-color:#8b8577}
+.pick .day{font-size:17px;line-height:20px;padding-top:2px;border-color:#8b8577}
 .pick .day[disabled]{opacity:.28}
 .pick .nav b{font-size:18px}
 .pick .heads{margin-top:10px}
@@ -111,7 +111,7 @@ textarea::placeholder{color:#1d1b2e;opacity:.6}
 #toast{position:fixed;z-index:9;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom));max-width:480px;margin:0 auto;background:#1d1b2e;color:#fff;border-radius:12px;padding:6px 8px 6px 16px;display:none;align-items:center;justify-content:space-between;font-weight:600;min-height:48px}
 #toast.on{display:flex}
 #toast button{color:#ffdf4d;font-weight:800;padding:8px 12px;text-decoration:underline}
-@media(max-height:600px){header{padding:4px 12px 0}h1{font-size:22px}.btn{min-height:42px;font-size:16px}.two{padding:4px 6px 8px}#bottom{padding-top:5px}.arrow,.toggle{height:38px}.toggle span{line-height:32px}#range{min-height:26px}#help{min-height:26px}.day{font-size:12px;border-radius:5px}#cal:not(.w) .day{flex-direction:row;justify-content:center;align-items:center}#cal:not(.w) .minis{max-width:18px;margin-left:2px}#cal:not(.w) .mini{width:7px;height:7px}.pick .week{height:44px}}
+@media(max-height:600px){header{padding:4px 12px 0}h1{font-size:22px}.btn{min-height:42px;font-size:16px}.two{padding:4px 6px 8px}#bottom{padding-top:5px}.arrow,.toggle{height:38px}.toggle span{line-height:32px}#range{min-height:26px}#help{min-height:26px}.day{font-size:12px;border-radius:5px}#cal:not(.w) .day{flex-direction:row;justify-content:center;align-items:center}#cal:not(.w) .minis{max-width:18px;margin-left:2px}#cal:not(.w) .mini{width:7px;height:7px}.pick .week{height:44px}.pick .day{font-size:15px}}
 @media(max-width:350px){.note{padding:5px 7px}.note .words{font-size:17px}.big .words{font-size:24px}.note .row{font-size:12px}.sym{width:22px;height:22px}}
 @media(min-width:480px){.slot{width:33.33%}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
