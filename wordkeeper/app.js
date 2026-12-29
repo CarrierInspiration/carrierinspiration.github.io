@@ -7,6 +7,21 @@ var LETTER = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
 var DAY = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 var COLOR = ['#ffe24d', '#ff9cc8', '#a5e06a', '#84cdff', '#ffb055', '#cdb2ff', '#ffffff'];
 var MONTH = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+// what each symbol is, why it stands for its month, and the verse (World English Bible, public domain)
+var WHY = [
+  ['Sunrise', 'A new year begins, and God’s mercies are new with it.', 'His compassion doesn’t fail. They are new every morning. Great is your faithfulness.', 'Lamentations 3:22-23'],
+  ['Heart', 'The month people speak of love. God’s love came first.', 'We love him, because he first loved us.', '1 John 4:19'],
+  ['Sprout', 'New growth, like the new thing God brings up in us.', 'Behold, I will do a new thing. It springs out now. Don’t you know it?', 'Isaiah 43:19'],
+  ['Cross', 'Around Easter we remember that Jesus died and rose again.', 'Christ died for our sins according to the Scriptures, … he was buried, … he was raised on the third day.', '1 Corinthians 15:3-4'],
+  ['Flower', 'Flowers are lovely and soon gone. God’s word stays.', 'The grass withers, the flower fades; but the word of our God stands forever.', 'Isaiah 40:8'],
+  ['Fish', 'Jesus called fishermen to follow him and bring others.', 'Come after me, and I will make you fishers for men.', 'Matthew 4:19'],
+  ['Flame', 'The Holy Spirit came like fire and filled the believers.', 'Tongues like fire appeared and were distributed to them, … They were all filled with the Holy Spirit.', 'Acts 2:3-4'],
+  ['Wheat', 'Harvest: people are ready to hear, and workers are needed.', 'The harvest indeed is plentiful, but the laborers are few.', 'Matthew 9:37'],
+  ['Book', 'A month for learning, with God’s word as our light.', 'Your word is a lamp to my feet, and a light for my path.', 'Psalm 119:105'],
+  ['Grapes', 'Fruit grows only while the branch stays on the vine.', 'I am the vine. You are the branches. He who remains in me and I in him bears much fruit.', 'John 15:5'],
+  ['Rain', 'Rain makes the ground give food, and God’s word does its work in us.', 'So is my word that goes out of my mouth: it will not return to me void.', 'Isaiah 55:10-11'],
+  ['Star', 'The star led the wise men to Jesus.', 'When they saw the star, they rejoiced with exceedingly great joy.', 'Matthew 2:10']
+];
 var P = function (d, f) { return '<path d="' + d + '" fill="' + f + '"/>'; };
 var C = function (x, y, r, f) { return '<circle cx="' + x + '" cy="' + y + '" r="' + r + '" fill="' + f + '"/>'; };
 var L = function (d, c, w) { return '<path d="' + d + '" fill="none" stroke="' + c + '" stroke-width="' + w + '" stroke-linecap="round" stroke-linejoin="round"/>'; };
@@ -105,22 +120,36 @@ function slot(n) {
 }
 
 // the month key, on top of whatever is open, so a note being written is not lost
-function symbols() {
+function symbols(tap) {
   var k = el('div', 'key');
-  MONTH.forEach(function (m, i) { var x = el('span'); x.appendChild(sym(i)); x.appendChild(document.createTextNode(m.length > 5 ? m.slice(0, 3) : m)); k.appendChild(x); });
+  MONTH.forEach(function (m, i) {
+    var x = el('span'); x.appendChild(sym(i)); x.appendChild(document.createTextNode(m.length > 5 ? m.slice(0, 3) : m));
+    x.setAttribute('role', 'button'); x.tabIndex = 0; x.onclick = function () { tap(i); };
+    x.onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tap(i); } };
+    k.appendChild(x);
+  });
   return k;
 }
 function monthKey(m) {
-  var s = $('pop'), box = el('div', 'box'), k = symbols(), top = el('div', 'one'), from = document.activeElement;
+  var s = $('pop'), box = el('div', 'box'), top = el('div', 'one'), say = el('div', 'why'), from = document.activeElement;
   function shut() { s.textContent = ''; s.className = ''; if (from && from.focus && document.contains(from) && from.tagName !== 'TEXTAREA') from.focus(); }
-  k.childNodes[m].className = 'this';
-  top.appendChild(sym(m)); top.appendChild(el('b', '', MONTH[m]));
-  box.appendChild(top); box.appendChild(el('p', '', 'The symbol shows the month the note was made.')); box.appendChild(k);
+  function tell(i) {
+    top.textContent = say.textContent = '';
+    top.appendChild(sym(i)); top.appendChild(el('b', '', MONTH[i]));
+    say.appendChild(el('p', '', WHY[i][0] + '. ' + WHY[i][1]));
+    say.appendChild(el('q', '', WHY[i][2])); say.appendChild(el('small', '', WHY[i][3]));
+    [].forEach.call(k.childNodes, function (x, j) { x.className = j === i ? 'this' : ''; });
+    box.scrollTop = 0;
+  }
+  var k = symbols(tell);
+  tell(m);
+  box.appendChild(top); box.appendChild(say); box.appendChild(k);
+  box.appendChild(el('p', 'tip', 'The symbol shows the month a note was made. Tap any month to read why.'));
   var ok = btn('btn yellow', 'Close', shut); box.appendChild(ok);
   s.textContent = ''; s.appendChild(box); s.className = 'on';
   s.onclick = function (e) { if (e.target === s) shut(); };
   s.onkeydown = function (e) { e.stopPropagation(); if (e.key === 'Escape') shut(); };
-  ok.focus();
+  ok.focus(); box.scrollTop = 0;
 }
 
 // ---- main screen
@@ -398,7 +427,7 @@ function help() {
   h('Colors show the day it was made');
   var k = el('div', 'key'); DAY.forEach(function (d, i) { var x = el('span'), c = el('i'); c.style.background = COLOR[i]; x.appendChild(c); x.appendChild(document.createTextNode(d)); k.appendChild(x); }); s.appendChild(k);
   h('Symbols show the month');
-  s.appendChild(symbols());
+  s.appendChild(symbols(monthKey)); p('Tap a symbol to read why it was chosen.');
   h('Keep a copy');
   p('Your notes stay on this phone only. To move them to another phone, copy them, send the copy to yourself, and paste it below on the new one.');
   var box = el('textarea'); box.placeholder = 'Paste a copy here'; box.setAttribute('aria-label', 'Copy of your notes');

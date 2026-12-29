@@ -101,7 +101,11 @@ textarea::placeholder{color:#1d1b2e;opacity:.6}
 #pop.on{display:flex}
 #pop .box{width:100%;max-width:380px;max-height:100%;overflow-y:auto;background:#fff6e0;border:3px solid #1d1b2e;border-radius:16px;padding:16px;text-align:center}
 .one{display:flex;align-items:center;justify-content:center}.one .sym{width:52px;height:52px;margin-right:12px}.one b{font:34px/1 Hand,"Chalkboard SE",cursive}
-#pop p{margin:8px 0 12px}
+#pop p{margin:8px 0;font-weight:600}
+.why q{display:block;font:22px/1.2 Hand,"Chalkboard SE",cursive;quotes:"\201C" "\201D"}
+.why small{display:block;font-size:14px;margin:3px 0 12px}
+#pop .tip{font-size:14px;font-weight:400;margin:4px 0}
+.key>span{cursor:pointer}
 #pop .key>span{border:2px solid transparent;border-radius:10px;padding:2px;margin-bottom:4px}#pop .key .this{border-color:#1d1b2e;background:#ffe24d}#pop .key .sym{border:0;padding:0;margin-bottom:0}
 #pop .btn{width:60%;margin:10px auto 4px;display:block}
 #toast{position:fixed;z-index:9;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom));max-width:480px;margin:0 auto;background:#1d1b2e;color:#fff;border-radius:12px;padding:6px 8px 6px 16px;display:none;align-items:center;justify-content:space-between;font-weight:600;min-height:48px}
