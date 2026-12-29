@@ -7,20 +7,20 @@ var LETTER = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
 var DAY = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 var COLOR = ['#ffe24d', '#ff9cc8', '#a5e06a', '#84cdff', '#ffb055', '#cdb2ff', '#ffffff'];
 var MONTH = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-// what each symbol is, why it stands for its month, and the verse (World English Bible, public domain)
+// each symbol: its name, why it fits the month, why it fits the Bible, and the verse (World English Bible, public domain)
 var WHY = [
-  ['Sunrise', 'A new year begins, and God’s mercies are new with it.', 'His compassion doesn’t fail. They are new every morning. Great is your faithfulness.', 'Lamentations 3:22-23'],
-  ['Heart', 'The month people speak of love. God’s love came first.', 'We love him, because he first loved us.', '1 John 4:19'],
-  ['Sprout', 'New growth, like the new thing God brings up in us.', 'Behold, I will do a new thing. It springs out now. Don’t you know it?', 'Isaiah 43:19'],
-  ['Cross', 'Around Easter we remember that Jesus died and rose again.', 'Christ died for our sins according to the Scriptures, … he was buried, … he was raised on the third day.', '1 Corinthians 15:3-4'],
-  ['Flower', 'Flowers are lovely and soon gone. God’s word stays.', 'The grass withers, the flower fades; but the word of our God stands forever.', 'Isaiah 40:8'],
-  ['Fish', 'Jesus called fishermen to follow him and bring others.', 'Come after me, and I will make you fishers for men.', 'Matthew 4:19'],
-  ['Flame', 'The Holy Spirit came like fire and filled the believers.', 'Tongues like fire appeared and were distributed to them, … They were all filled with the Holy Spirit.', 'Acts 2:3-4'],
-  ['Wheat', 'Harvest: people are ready to hear, and workers are needed.', 'The harvest indeed is plentiful, but the laborers are few.', 'Matthew 9:37'],
-  ['Book', 'A month for learning, with God’s word as our light.', 'Your word is a lamp to my feet, and a light for my path.', 'Psalm 119:105'],
-  ['Grapes', 'Fruit grows only while the branch stays on the vine.', 'I am the vine. You are the branches. He who remains in me and I in him bears much fruit.', 'John 15:5'],
-  ['Rain', 'Rain makes the ground give food, and God’s word does its work in us.', 'So is my word that goes out of my mouth: it will not return to me void.', 'Isaiah 55:10-11'],
-  ['Star', 'The star led the wise men to Jesus.', 'When they saw the star, they rejoiced with exceedingly great joy.', 'Matthew 2:10']
+  ['Sunrise', 'January starts the year, the way sunrise starts the day.', 'God’s mercies start fresh with each new day.', 'His compassion doesn’t fail. They are new every morning. Great is your faithfulness.', 'Lamentations 3:22-23'],
+  ['Heart', 'Valentine’s Day, the day of hearts, is February 14.', 'God loved us before we loved him.', 'We love him, because he first loved us.', '1 John 4:19'],
+  ['Sprout', 'Spring begins in the US in March, and the rains have turned Zambia green.', 'God brings up new life in us.', 'Behold, I will do a new thing. It springs out now. Don’t you know it?', 'Isaiah 43:19'],
+  ['Cross', 'Easter usually comes in April.', 'Jesus died for us and rose again.', 'Christ died for our sins according to the Scriptures, … he was buried, … he was raised on the third day.', '1 Corinthians 15:3-4'],
+  ['Flower', 'Spring flowers bloom across the US in May.', 'Flowers are soon gone, but God’s word stays.', 'The grass withers, the flower fades; but the word of our God stands forever.', 'Isaiah 40:8'],
+  ['Fish', 'June 29 is the feast day of Peter, the fisherman Jesus called.', 'Jesus asked fishermen to bring people to him.', 'Come after me, and I will make you fishers for men.', 'Matthew 4:19'],
+  ['Flame', 'July is cold in Zambia, a time to sit by the fire. In the US, fireworks light up July 4.', 'The Holy Spirit came with tongues like fire.', 'Tongues like fire appeared and were distributed to them, … They were all filled with the Holy Spirit.', 'Acts 2:3-4'],
+  ['Wheat', 'August 1 is Lammas, an old church day for blessing bread made from the first wheat.', 'People are ready to hear, and workers are needed.', 'The harvest indeed is plentiful, but the laborers are few.', 'Matthew 9:37'],
+  ['Book', 'Schools in Zambia open a new term in September, and many in the US start their year.', 'God’s word is the light we learn by.', 'Your word is a lamp to my feet, and a light for my path.', 'Psalm 119:105'],
+  ['Grapes', 'Grapes are still being picked in the US in October.', 'We bear fruit by staying with Jesus, the vine.', 'I am the vine. You are the branches. He who remains in me and I in him bears much fruit.', 'John 15:5'],
+  ['Rain', 'The rains usually begin in Zambia in November.', 'God’s word does its work, like rain on the ground.', 'So is my word that goes out of my mouth: it will not return to me void.', 'Isaiah 55:10-11'],
+  ['Star', 'Christmas, when we remember Jesus’ birth, is December 25.', 'A star led the wise men to Jesus.', 'When they saw the star, they rejoiced with exceedingly great joy.', 'Matthew 2:10']
 ];
 var P = function (d, f) { return '<path d="' + d + '" fill="' + f + '"/>'; };
 var C = function (x, y, r, f) { return '<circle cx="' + x + '" cy="' + y + '" r="' + r + '" fill="' + f + '"/>'; };
@@ -38,7 +38,12 @@ var SYMBOL = [
   C(13, 17, 4.300, '#7a35b5') + C(20, 17, 4.300, '#8d46cb') + C(27, 17, 4.300, '#7a35b5') + C(16.500, 23.500, 4.300, '#8d46cb') + C(23.500, 23.500, 4.300, '#7a35b5') + C(20, 30, 4.300, '#8d46cb') + L('M20 13c0-3 1-5 4-6', '#3b8f35', 2.600),
   P('M20 6c6 9 10 13 10 18a10 10 0 0 1-20 0c0-5 4-9 10-18z', '#1f7fe0') + L('M15 24a5 5 0 0 0 4 5', '#fff', 2),
   P('M20 5l4.400 10 10.600 1-8 7.200L29.400 34 20 28.300 10.600 34 13 23.200 5 16l10.600-1z', '#f2b100')
-].map(function (s) { return '<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18.800" fill="#fff" stroke="#1d1b2e" stroke-width="2.200"/><g transform="translate(20 20) scale(.8) translate(-20 -20)">' + s + '</g></svg>'; });
+].map(function (s) {
+  // the same shapes in dark ink underneath make an outline, so each symbol shows on any note color
+  var ink = s.replace(/fill="none" stroke="[^"]+" stroke-width="([\d.]+)"/g, function (m, w) { return 'fill="none" stroke="#1d1b2e" stroke-width="' + (+w + 3) + '"'; })
+    .replace(/fill="#[^"]+"/g, 'fill="#1d1b2e" stroke="#1d1b2e" stroke-width="3" stroke-linejoin="round"');
+  return '<svg viewBox="2 2 36 36" aria-hidden="true">' + ink + s + '</svg>';
+});
 
 // ---- days, as "2026-12-29" in the phone's own time zone
 function two(n) { return (n < 10 ? '0' : '') + n; }
@@ -154,36 +159,28 @@ function slot(n) {
 }
 
 // the month key, on top of whatever is open, so a note being written is not lost
-function symbols(tap) {
-  var k = el('div', 'key');
+function months(now) { // all twelve, each with both reasons
+  var k = el('div', 'months');
   MONTH.forEach(function (m, i) {
-    var x = el('span'); x.appendChild(sym(i)); x.appendChild(document.createTextNode(m.length > 5 ? m.slice(0, 3) : m));
-    x.setAttribute('role', 'button'); x.tabIndex = 0; x.onclick = function () { tap(i); };
-    x.onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tap(i); } };
-    k.appendChild(x);
+    var x = el('div', 'month' + (i === now ? ' this' : '')), t = el('div', 'text');
+    function line(a, b) { var p = el('p'); p.appendChild(el('strong', '', a + ' ')); p.appendChild(document.createTextNode(b)); t.appendChild(p); }
+    t.appendChild(el('h3', '', m + ': ' + WHY[i][0].toLowerCase()));
+    line('Why ' + m + '?', WHY[i][1]); line('In the Bible:', WHY[i][2]);
+    t.appendChild(el('q', '', WHY[i][3])); t.appendChild(el('small', '', WHY[i][4]));
+    x.appendChild(sym(i)); x.appendChild(t); k.appendChild(x);
   });
   return k;
 }
 function monthKey(m) {
-  var s = $('pop'), box = el('div', 'box'), top = el('div', 'one'), say = el('div', 'why'), from = document.activeElement;
+  var s = $('pop'), box = el('div', 'box'), list = months(m), from = document.activeElement;
   function shut() { s.textContent = ''; s.className = ''; if (from && from.focus && document.contains(from) && from.tagName !== 'TEXTAREA') from.focus(); }
-  function tell(i) {
-    top.textContent = say.textContent = '';
-    top.appendChild(sym(i)); top.appendChild(el('b', '', MONTH[i]));
-    say.appendChild(el('p', '', WHY[i][0] + '. ' + WHY[i][1]));
-    say.appendChild(el('q', '', WHY[i][2])); say.appendChild(el('small', '', WHY[i][3]));
-    [].forEach.call(k.childNodes, function (x, j) { x.className = j === i ? 'this' : ''; });
-    box.scrollTop = 0;
-  }
-  var k = symbols(tell);
-  tell(m);
-  box.appendChild(top); box.appendChild(say); box.appendChild(k);
-  box.appendChild(el('p', 'tip', 'The symbol shows the month a note was made. Tap any month to read why.'));
+  list.insertBefore(el('p', 'tip', 'The symbol on a note shows the month it was made.'), list.firstChild);
+  box.appendChild(list);
   var ok = btn('btn yellow', 'Close', shut); box.appendChild(ok);
   s.textContent = ''; s.appendChild(box); s.className = 'on';
   s.onclick = function (e) { if (e.target === s) shut(); };
   s.onkeydown = function (e) { e.stopPropagation(); if (e.key === 'Escape') shut(); };
-  ok.focus(); box.scrollTop = 0;
+  ok.focus(); list.scrollTop = list.querySelector('.this').offsetTop - 8;
 }
 
 // ---- save code, kept in the Storehouse app (/storehouse/)
@@ -512,10 +509,6 @@ function help() {
   h('Each day');
   ol(['In the morning, open it and look at your day.', 'All day, tap Add note when something happens or you say you will do something.', 'In the evening, tap Review. Put each note in your schedule and swipe right to delete it, or swipe left and choose the day it matters.']);
   p('A note you haven’t reviewed stays on the board until you do. “2 of 5” means the second of five notes made that day.');
-  h('Colors show the day it was made');
-  var k = el('div', 'key'); DAY.forEach(function (d, i) { var x = el('span'), c = el('i'); c.style.background = COLOR[i]; x.appendChild(c); x.appendChild(document.createTextNode(d)); k.appendChild(x); }); s.appendChild(k);
-  h('Symbols show the month');
-  s.appendChild(symbols(monthKey)); p('Tap a symbol to read why it was chosen.');
   h('Keep a copy');
   p('Your notes stay on this phone only. Tap Save my code, then store the code in the Storehouse app. If WordKeeper is ever removed, or you change phones, copy the code from Storehouse and tap Put my notes back.');
   p('The code holds your notes, so share it only with someone who may read them. It is a copy of this moment, so save a new one now and then.');
@@ -524,6 +517,10 @@ function help() {
   w.appendChild(btn('btn yellow', 'Save my code', keepCode));
   w.appendChild(btn('btn blue', 'Put my notes back', putBack));
   s.appendChild(box); s.appendChild(w);
+  h('Colors show the day it was made');
+  var k = el('div', 'key'); DAY.forEach(function (d, i) { var x = el('span'), c = el('i'); c.style.background = COLOR[i]; x.appendChild(c); x.appendChild(document.createTextNode(d)); k.appendChild(x); }); s.appendChild(k);
+  h('Symbols show the month');
+  s.appendChild(months());
   p('From Carrier Inspiration Ministries.');
   keys = function (e) { if (e.key === 'Escape') close(); };
 }

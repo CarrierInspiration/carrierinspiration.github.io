@@ -102,15 +102,19 @@ textarea::placeholder{color:#1d1b2e;opacity:.6}
 .key i{width:26px;height:26px;border:2.5px solid #1d1b2e;border-radius:3px 3px 9px 3px}
 #pop{display:none;position:fixed;top:0;right:0;bottom:0;left:0;z-index:8;background:rgba(29,27,46,.72);align-items:center;justify-content:center;padding:14px}
 #pop.on{display:flex}
-#pop .box{width:100%;max-width:380px;max-height:100%;overflow-y:auto;background:#fff6e0;border:3px solid #1d1b2e;border-radius:16px;padding:16px;text-align:center}
-.one{display:flex;align-items:center;justify-content:center}.one .sym{width:52px;height:52px;margin-right:12px}.one b{font:34px/1 Hand,"Chalkboard SE",cursive}
-#pop p{margin:8px 0;font-weight:600}
-.why q{display:block;font:22px/1.2 Hand,"Chalkboard SE",cursive;quotes:"\201C" "\201D"}
-.why small{display:block;font-size:14px;margin:3px 0 12px}
-#pop .tip{font-size:14px;font-weight:400;margin:4px 0}
-.key>span{cursor:pointer}
-#pop .key>span{border:2px solid transparent;border-radius:10px;padding:2px;margin-bottom:4px}#pop .key .this{border-color:#1d1b2e;background:#ffe24d}#pop .key .sym{border:0;padding:0;margin-bottom:0}
-#pop .btn{width:60%;margin:10px auto 4px;display:block}
+#pop .box{width:100%;max-width:420px;height:100%;max-height:640px;display:flex;flex-direction:column;background:#fff6e0;border:3px solid #1d1b2e;border-radius:16px;overflow:hidden}
+#pop .months{position:relative;flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:10px}
+#pop .tip{font-size:15px;text-align:center;margin:2px 0 8px}
+#pop .btn{flex:none;margin:8px 14px 14px}
+.month{display:flex;align-items:flex-start;padding:10px 8px;border:2px solid transparent;border-bottom-color:#e2d6b8;font-size:15px}
+.month.this{border-color:#1d1b2e;border-radius:12px;background:#fff}
+.month .sym{width:44px;height:44px;margin:2px 12px 0 0}
+.month .text{flex:1;min-width:0}
+.month h3{font:23px/1.15 Hand,"Chalkboard SE",cursive;margin-bottom:3px}
+.month p,.how .month p{margin-bottom:4px}
+.month q{display:block;font:19px/1.2 Hand,"Chalkboard SE",cursive;quotes:"\201C" "\201D"}
+.month small{font-size:13px}
+.note .sym{opacity:.8}
 #toast{position:fixed;z-index:9;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom));max-width:480px;margin:0 auto;background:#1d1b2e;color:#fff;border-radius:12px;padding:6px 8px 6px 16px;display:none;align-items:center;justify-content:space-between;font-weight:600;min-height:48px}
 #toast.on{display:flex}
 #toast button{color:#ffdf4d;font-weight:800;padding:8px 12px;text-decoration:underline}
