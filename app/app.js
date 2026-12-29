@@ -293,16 +293,46 @@ function fresh(id) { return when(Math.max(S.apps[id][0].at, (S.last || {})[id] |
 var ask = null; // Android's own install question, once Chrome offers it
 window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); ask = e; draw(); });
 window.addEventListener('appinstalled', function () { ask = null; draw(); });
+// How to get this app on the phone in hand. Every "Get the app" callout on the site leads here (/app/#get).
+var DRAW = {
+  share: '<path d="M12 15V3M8 6.500l4-3.500 4 3.500M7 10H5v11h14V10h-2"/>', add: '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8.500v7M8.500 12h7"/>',
+  dots: '<path d="M12 5v.01M12 12v.01M12 19v.01"/>', tree: ''
+};
+function guide(n, list) {
+  var o = el('ol', 'guide');
+  list.forEach(function (x) {
+    var li = el('li'), i;
+    if (x[0] === 'tree') { i = el('img'); i.src = 'icon-192.png'; i.alt = ''; li.appendChild(i); }
+    else li.insertAdjacentHTML('beforeend', '<svg viewBox="0 0 24 24" aria-hidden="true">' + DRAW[x[0]] + '</svg>');
+    li.appendChild(el('span', '', x[1])); o.appendChild(li);
+  });
+  n.appendChild(o);
+}
+function getApp() {
+  var n = el('div', 'card note'), u = navigator.userAgent, droid = /Android/.test(u), here = 'carrierinspiration.github.io/app/';
+  // opened inside Facebook, WhatsApp and the like, which can't add an app to the phone
+  var caged = /FBAN|FBAV|FB_IAB|Instagram|WhatsApp|Messenger|TikTok|musical_ly|BytedanceWebview|Snapchat|LinkedInApp|Twitter|; wv\)/.test(u) || (/iPhone|iPad|iPod/.test(u) && !/Safari\//.test(u));
+  n.id = 'get'; n.appendChild(el('b', '', 'Get the app'));
+  if (caged && (IOS || droid)) {
+    var to = IOS ? 'Safari' : 'Chrome';
+    p(n, 'First, open this page in ' + to + '. Then it shows you what to tap.');
+    if (droid) { var o = el('a', 'btn wide', 'Open in Chrome'); o.href = 'intent://' + here + '#Intent;scheme=https;package=com.android.chrome;end'; n.appendChild(o); }
+    n.appendChild(btn(droid ? 'btn two wide' : 'btn wide', 'Copy the link', function () { copy('https://' + here, function () { toast('Copied. Open ' + to + ' and paste it at the top or bottom, where the address goes.'); }); }));
+    return n;
+  }
+  p(n, 'It’s free, and all our apps are inside it.');
+  if (ask) n.appendChild(btn('btn wide', 'Add to my phone', function () { var q = ask; ask = null; q.prompt(); draw(); }));
+  else if (IOS) guide(n, [['share', 'Tap the Share button, the square with an arrow. If you don’t see it, tap the three dots first.'], ['add', 'Scroll down and tap Add to Home Screen. Then tap Add.'], ['tree', 'Open the tree on your Home Screen.']]);
+  else if (droid) guide(n, [['dots', 'Tap the three dots at the top of the screen.'], ['add', 'Tap Add to Home screen or Install app. Then tap Install.'], ['tree', 'Open the tree on your Home screen.']]);
+  else p(n, 'On your phone, open ' + here + ' and it shows you what to tap.');
+  if (IOS || droid) p(n, 'Already have it? Open the tree on your Home Screen.');
+  return n;
+}
 function draw() {
   load(); gather();
   var L = $('list'), f = $('first'), has = stored().length, n;
   f.textContent = L.textContent = '';
-  if (LOOSE) {
-    n = el('div', 'card note'); n.appendChild(el('b', '', 'Put all your apps on your phone with one picture'));
-    ol(n, ['Tap the Share button (the square with an arrow).', 'Tap Add to Home Screen, then Add.', 'Open the tree on your Home Screen.']); f.appendChild(n);
-  } else if (ask) {
-    n = el('div', 'card note'); n.appendChild(el('b', '', 'Put all your apps on your phone with one picture'));
-    n.appendChild(btn('btn wide', 'Add to my phone', function () { var q = ask; ask = null; q.prompt(); draw(); })); f.appendChild(n);
+  if (!installed()) { f.appendChild(getApp());
   } else if (IOS && OLD) {
     n = el('div', 'card note'); n.appendChild(el('b', '', 'This app has a new picture: the tree'));
     p(n, 'Everything works here already. If you’d like the tree on your Home Screen:');
@@ -350,6 +380,7 @@ window.addEventListener('pageshow', function (e) { if (e.persisted) arrive(); })
 // An app's Save my code comes here with #saved=<app>.
 function arrive() {
   draw();
+  if (location.hash === '#get') { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} window.scrollTo(0, 0); return; }
   var m = /#saved=([a-z0-9-]+)/.exec(location.hash); if (!m) return;
   try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
   if (!SHARED) return;
