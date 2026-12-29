@@ -13,7 +13,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="manifest" href="manifest.webmanifest">
+<!-- On an iPhone the whole site is this app's area, so the other apps open inside it and share its storage. -->
+<link rel="manifest" href="house.webmanifest">
+<script>if(!/iPhone|iPad|iPod/.test(navigator.userAgent)&&!(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1))document.querySelector('link[rel=manifest]').href='manifest.webmanifest'</script>
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
