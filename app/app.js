@@ -353,6 +353,14 @@ function draw() {
     here.forEach(function (x) { s.appendChild(typeof x === 'string' ? one(x) : soon(x)); }); L.appendChild(s);
   });
   $('bar').hidden = LOOSE && !has;
+  if (!LOOSE) { // the two buttons in plain words
+    n = el('section', 'card how'); n.appendChild(el('h2', '', 'How to keep your progress safe'));
+    p(n, 'Your apps save by themselves on this phone. You only need these two buttons in case you lose this app or change your phone.');
+    n.appendChild(el('b', '', 'Save progress')); ol(n, ['Tap Save progress. It copies a code, which is a long line of letters and numbers.', 'Open Notes on your phone.', 'Hold your finger on the page, then tap Paste.']);
+    p(n, 'Do this again now and then, so the code has your newest progress.');
+    n.appendChild(el('b', '', 'Restore progress')); ol(n, ['Open Notes and copy the whole code.', 'Open this app and tap Restore progress.', 'Tap Paste my code. Everything in the code comes back.']);
+    L.appendChild(n);
+  }
   $('restore').disabled = LOOSE; // progress put into the browser would not be in the Home Screen app
 }
 $('save').onclick = saving;
