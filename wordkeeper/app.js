@@ -73,7 +73,7 @@ function clean(o) {
 }
 // The save code every app of the ministry can share. Copy this block into an app (plain JavaScript, works from about iOS 11).
 // A code is one line:  CIM1.<app>.<base64 of the app's JSON>.<8 check digits>
-// Storehouse (/storehouse/) keeps codes from any app that uses it. SpelldaSpeech also has its own older code, SDS1...
+// The Carrier Inspiration Ministries app (/app/) keeps codes from any app that uses it. It was first named Storehouse, and is still called so below. SpelldaSpeech also has its own older code, SDS1...
 var SaveCode = {
   sum: function (s) { var h = 2166136261; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return ('0000000' + (h >>> 0).toString(16)).slice(-8); },
   pack: function (app, data) { var b = btoa(unescape(encodeURIComponent(JSON.stringify(data)))).replace(/=+$/, ''); return 'CIM1.' + app + '.' + b + '.' + SaveCode.sum(app + b); },
@@ -126,7 +126,7 @@ var SaveCode = {
     } catch (e) { return false; }
   },
   // Goes to Storehouse, which then stores this app by itself.
-  go: function (app) { location.href = '../storehouse/#saved=' + app; },
+  go: function (app) { location.href = '../app/#saved=' + app; },
   // Call straight from a tap. yes() when copied, no() when the phone refused.
   copy: function (text, yes, no) {
     var a = document.createElement('textarea'), ok = false;
@@ -233,7 +233,7 @@ function monthKey(m) {
   ok.focus(); list.scrollTop = list.querySelector('.this').offsetTop - 8;
 }
 
-// ---- save code, kept in the Storehouse app (/storehouse/)
+// ---- save code, kept in the Carrier Inspiration app (/app/), whose saving part is called Storehouse in this code
 var PUT = 'cim.put.wordkeeper'; // on Android, Storehouse leaves a code here for WordKeeper to pick up
 function readCode(text) { // a save code, or the plain copy that the first version made
   var r = clean(SaveCode.find('wordkeeper', text));
@@ -255,7 +255,7 @@ function intake() {
   if (!text) return;
   var r = readCode(text);
   if (r && !join(r)) return; // not saved: leave the code for the next try
-  if (!r) toast('The code from Storehouse could not be read.');
+  if (!r) toast('The code from the Carrier Inspiration app could not be read.');
   try { localStorage.removeItem(PUT); } catch (e) {}
 }
 function keepCode() {
@@ -263,7 +263,7 @@ function keepCode() {
   // where Storehouse shares this storage it reads the notes itself; anywhere else the code has to be copied
   if (SaveCode.inside('wordkeeper')) { if (save()) SaveCode.go('wordkeeper'); return; }
   var c = SaveCode.pack('wordkeeper', { wordkeeper: 1, notes: S.notes, made: S.made });
-  SaveCode.copy(c, function () { toast('Copied. Now go to your Home Screen, open Storehouse and tap Store a code. Open WordKeeper from inside Storehouse and it saves itself.'); }, function () {
+  SaveCode.copy(c, function () { toast('Copied. Now go to your Home Screen, open the Carrier Inspiration app (the tree) and tap Store a code. Open WordKeeper from inside the Carrier Inspiration app and it saves itself.'); }, function () {
     help(); var b = $('paste'); b.value = c; b.scrollIntoView(); b.focus(); b.setSelectionRange(0, c.length);
     toast('Hold the text in the box and tap Copy.');
   });
@@ -272,7 +272,7 @@ function putBack() {
   var b = $('paste');
   function use(text) {
     var r = readCode(text);
-    if (!r) { toast('No WordKeeper code found. Copy it in Storehouse first.'); return; }
+    if (!r) { toast('No WordKeeper code found. Copy it in the Carrier Inspiration app first.'); return; }
     if (!join(r)) return;
     if (b) b.value = '';
     if (!$('layer').firstChild) draw();
@@ -554,16 +554,17 @@ function help() {
   function p(x) { s.appendChild(el('p', '', x)); }
   function ol(a) { var o = el('ol'); a.forEach(function (x) { o.appendChild(el('li', '', x)); }); s.appendChild(o); }
   if (needsHome()) {
-    h('First, put it on your Home Screen');
-    ol(['In Safari, tap the Share button (the square with an arrow).', 'Tap Add to Home Screen, then Add.', 'Open WordKeeper from its new picture and write your notes there.']);
-    p('This matters because Safari can clear a website’s notes after about a week without a visit. The Home Screen app keeps them, and works without internet.');
+    h('First, put the Carrier Inspiration app on your Home Screen');
+    ol(['Tap Get the Carrier Inspiration app, just below.', 'Tap the Share button (the square with an arrow), then Add to Home Screen, then Add.', 'Open the tree on your Home Screen, open WordKeeper inside it, and write your notes there.']);
+    var get = el('a', 'get', 'Get the Carrier Inspiration app'); get.href = '../app/'; s.appendChild(get);
+    p('This matters because Safari can clear a website’s notes after about a week without a visit. The app keeps them, and works without internet. If you already have notes here, tap Save my code before you go.');
   }
   h('Each day');
   ol(['In the morning, open it and look at your day.', 'All day, tap Add note when something happens or you say you will do something.', 'In the evening, tap Review. Put each note in your schedule and swipe right to delete it, or swipe left and choose the day it matters.']);
   p('A note you haven’t reviewed stays on the board until you do. “2 of 5” means the second of five notes made that day.');
   h('Keep a copy');
-  p(SaveCode.inside('wordkeeper') ? 'WordKeeper saves itself to Storehouse after every change. You don’t need to tap anything.' : 'Open WordKeeper from inside the Storehouse app and it saves itself after every change. From its own picture, it can’t.');
-  p('Your notes stay on this phone only. Tap Save my code, then store the code in the Storehouse app. If WordKeeper is ever removed, or you change phones, copy the code from Storehouse and tap Put my notes back.');
+  p(SaveCode.inside('wordkeeper') ? 'WordKeeper saves itself in the Carrier Inspiration app after every change. You don’t need to tap anything.' : 'Open WordKeeper from inside the Carrier Inspiration app and it saves itself after every change. From its own picture, it can’t.');
+  p('Your notes stay on this phone only. Tap Save my code, then store the code in the Carrier Inspiration app. If WordKeeper is ever removed, or you change phones, copy the code from there and tap Put my notes back.');
   p('The code holds your notes, so share it only with someone who may read them. It is a copy of this moment, so save a new one now and then.');
   var box = el('textarea'); box.id = 'paste'; box.placeholder = 'If the button can’t paste by itself, paste your code here'; box.setAttribute('aria-label', 'Save code');
   var w = el('div', 'two');
@@ -582,8 +583,8 @@ $('add').onclick = function () { hush(); write(); };
 $('review').onclick = review;
 $('help').onclick = help;
 $('code').onclick = keepCode;
-if (SaveCode.housed()) { // opened inside Storehouse, where there is no back button
-  var home = el('a', '', 'Storehouse'); home.href = '../storehouse/'; $('foot').insertBefore(home, $('foot').firstChild);
+if (SaveCode.housed()) { // opened inside the Carrier Inspiration app, where there is no back button
+  var home = el('a', '', 'All apps'); home.href = '../app/'; $('foot').insertBefore(home, $('foot').firstChild);
 }
 $('toast').onclick = hush; // it sits over the bottom buttons, so a tap clears it
 $('prev').onclick = function () { step(-1); };
