@@ -2,7 +2,7 @@
 // Kept to plain JavaScript that iPhones from about iOS 11 can run. How a code is built: ../savecode.js in the project folder.
 (function () {
 'use strict';
-var KEY = 'storehouse.v1', KEEP = 5; // saves kept for each app
+var KEY = 'storehouse.v1';
 var many = function (n, one) { return n + ' ' + one + (n === 1 ? '' : 's'); };
 // key: where the app keeps its progress, read directly on phones where the apps share storage. shown: listed before anything is stored.
 // wrap: from that storage to a code's data. count: how much is in a save, 0 for nothing. where: the button in the app.
@@ -21,7 +21,25 @@ function app(id) { return APPS[id] || { name: id.charAt(0).toUpperCase() + id.sl
 
 var SaveCode = {
   sum: function (s) { var h = 2166136261; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return ('0000000' + (h >>> 0).toString(16)).slice(-8); },
-  pack: function (id, data) { var b = btoa(unescape(encodeURIComponent(JSON.stringify(data)))).replace(/=+$/, ''); return 'CIM1.' + id + '.' + b + '.' + SaveCode.sum(id + b); }
+  pack: function (id, data) { var b = btoa(unescape(encodeURIComponent(JSON.stringify(data)))).replace(/=+$/, ''); return 'CIM1.' + id + '.' + b + '.' + SaveCode.sum(id + b); },
+  // Files a save in Storehouse's own data H, newest first. A save made by itself takes the place of the same day's last one,
+  // but the day's fullest save stays too. Kept: the last 14 days that have a save, up to 30 saves and about 400,000 letters an app.
+  file: function (H, id, code, n, self) {
+    var now = Date.now(), day = function (t) { return new Date(t).toDateString(); }, a = (H.apps[id] || []).slice(), days = {}, many = 0, size = 0, best = null;
+    H.last = H.last || {}; H.last[id] = now;
+    if (self && a[0] && a[0].code === code) return;
+    a = a.filter(function (y) { return y.code !== code; });
+    if (self) {
+      a.forEach(function (y) { if (y.self && day(y.at) === day(now) && y.n > n && (!best || y.n > best.n)) best = y; });
+      a = a.filter(function (y) { return y === best || !(y.self && day(y.at) === day(now)); });
+    }
+    var x = { code: code, at: now, n: n }; if (self) x.self = 1; a.unshift(x);
+    H.apps[id] = a.filter(function (y, i) {
+      if (!days[day(y.at)]) { days[day(y.at)] = 1; many++; }
+      size += y.code.length;
+      return i === 0 || (many <= 14 && i < 30 && size < 400000);
+    });
+  }
 };
 // SpelldaSpeech's own code: how many words are in it, or -1 when it isn't whole. See src/lib/progress.ts there.
 function sds(body) {
@@ -55,9 +73,11 @@ function find(text) {
   return got;
 }
 
-// ---- storage: apps[id] is a list of {code, at, n}, newest first. spare: the codes in the last spare copy.
+// ---- storage: apps[id] is a list of {code, at, n, self}, newest first; self is 1 when it was saved without a tap. last[id]: when it was last found up to date.
+// spare: the codes in the last spare copy. The apps write here too (SaveCode.auto), so it is read again before every change.
 var S = { apps: {}, spare: '' };
-try { var was = JSON.parse(localStorage.getItem(KEY) || '{}'); if (was.apps) S = was; } catch (e) { try { localStorage.setItem(KEY + '.unreadable', localStorage.getItem(KEY)); } catch (x) {} }
+function load() { try { var was = JSON.parse(localStorage.getItem(KEY) || '{}'); if (was.apps) S = was; return true; } catch (e) { return false; } }
+if (!load()) { try { localStorage.setItem(KEY + '.unreadable', localStorage.getItem(KEY)); } catch (x) {} }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); return true; } catch (e) { return false; } }
 function stored() { return Object.keys(S.apps).filter(function (id) { return S.apps[id].length; }); }
 function bundle() {
@@ -73,16 +93,13 @@ var IOS = apple(), LOOSE = IOS && !installed(), HOUSE = false; // LOOSE: open in
 if (IOS && !LOOSE) try { if (/[?&]home=1/.test(location.search)) sessionStorage.setItem('cim.house', '1'); HOUSE = sessionStorage.getItem('cim.house') === '1'; } catch (e) {}
 var SHARED = !IOS || HOUSE;
 function waiting(id) { try { return localStorage.getItem('cim.put.' + id) !== null; } catch (e) { return false; } }
-// Stores each app that changed, without being asked. A newer save from the same day takes the place of the last one, unless it holds less.
+// Stores each app that changed, without being asked.
 function gather() {
   if (!SHARED) return;
-  var before = JSON.stringify(S), got = false, now = Date.now();
+  var before = JSON.stringify(S), got = false;
   collect().forEach(function (x) {
-    var a = S.apps[x.id] || [], top = a[0];
-    if (waiting(x.id) || (top && top.code === x.code)) return;
-    a = a.filter(function (y) { return y.code !== x.code; });
-    if (top && top.self && x.n >= top.n && new Date(top.at).toDateString() === new Date(now).toDateString()) a.shift();
-    a.unshift({ code: x.code, at: now, n: x.n, self: 1 }); S.apps[x.id] = a.slice(0, KEEP); got = true;
+    if (waiting(x.id)) return;
+    SaveCode.file(S, x.id, x.code, x.n, true); got = true;
   });
   if (got && !save()) S = JSON.parse(before);
 }
@@ -90,12 +107,11 @@ function gather() {
 function leave(ids, codes) { try { ids.forEach(function (id, i) { localStorage.setItem('cim.put.' + id, codes[i]); }); return true; } catch (e) { return false; } }
 // Files each code under its app. Returns what to tell the person.
 function keep(list) {
-  var before = JSON.stringify(S), done = [], empty = [], now = Date.now();
+  load();
+  var before = JSON.stringify(S), done = [], empty = [];
   list.forEach(function (x) {
-    var a = S.apps[x.id] || [];
     if (x.n === 0) { empty.push(app(x.id).name); return; }
-    a = a.filter(function (y) { return y.code !== x.code; });
-    a.unshift({ code: x.code, at: now, n: x.n }); S.apps[x.id] = a.slice(0, KEEP); done.push(app(x.id).name);
+    SaveCode.file(S, x.id, x.code, x.n, false); done.push(app(x.id).name);
   });
   if (!save()) { S = JSON.parse(before); return 'This phone did not save that. Turn off Private Browsing, or free some space.'; }
   var into = SHARED ? list.filter(function (x) { return x.n !== 0 && APPS[x.id]; }) : [];
@@ -218,17 +234,17 @@ function help() {
     d.appendChild(el('h2', '', 'To put it back')); ol(d, ['Here, tap Put all back.', 'Open each app and tap Put my progress back. If a small Paste button shows, tap it.']);
     p(d, 'An iPhone keeps every app’s storage locked away from the others, so the code travels by copying. One copy carries the codes for all your apps.');
   } else {
-    d.appendChild(el('h2', '', 'To save')); p(d, IOS ? 'Tap Open to use an app inside Storehouse. When you come back here, it is stored by itself. In an app, Save my code brings you back here in one tap.' : 'Your apps are stored by themselves each time you open Storehouse. In an app, Save my code brings you here in one tap.');
+    d.appendChild(el('h2', '', 'To save')); p(d, IOS ? 'Tap Open to use an app inside Storehouse. It saves itself here after every change, so each day is saved by its end without a tap. Save my code does it right away and brings you back here.' : 'Your apps save themselves here after every change, so each day is saved by its end without a tap. Save my code does it right away and brings you here.');
     d.appendChild(el('h2', '', 'To put it back')); p(d, 'Tap Put all back, then tap Open beside the app.');
     if (IOS) {
       d.appendChild(el('h2', '', 'Apps with their own picture'));
-      p(d, 'An app opened from its own picture on your Home Screen keeps separate progress, which Storehouse can’t see. To bring it in, tap Save my code there, come here and tap Store a code. Then use the app from inside Storehouse, and remove the old picture once you see everything is here. Writing in both would give you two separate copies.');
+      p(d, 'An app opened from its own picture on your Home Screen keeps separate progress, which Storehouse can’t see and can’t save by itself. To bring it in, tap Save my code there, come here and tap Store a code. Then use the app from inside Storehouse, and remove the old picture once you see everything is here. Writing in both would give you two separate copies.');
     }
   }
   d.appendChild(el('h2', '', 'If Storehouse is removed'));
   p(d, 'The codes in it go too. Tap Keep a spare copy and save it in your Notes or a message to yourself. Copying that text and tapping Store a code brings every app back.');
   d.appendChild(el('h2', '', 'Good to know'));
-  p(d, 'A code holds your progress up to the moment you saved it, so save again after you add more. The last ' + KEEP + ' saves of each app are kept.');
+  p(d, (SHARED ? '' : 'A code holds your progress up to the moment you saved it, so save again after you add more. ') + 'Storehouse keeps your last 14 days for each app under Older saves. An empty app never takes the place of a good save.');
   p(d, 'Putting a code back adds to what is in the app and deletes nothing.');
   p(d, 'WordKeeper’s code holds your notes, so share it only with people who may read them. Codes stay on this phone unless you send them.');
   end(d);
@@ -248,7 +264,7 @@ function firstTime(id) {
 }
 
 function draw() {
-  gather();
+  load(); gather();
   var L = $('list'), f = $('first'), sp = $('spare'), ids = Object.keys(APPS).filter(function (id) { return APPS[id].shown || (S.apps[id] || []).length; });
   stored().forEach(function (id) { if (ids.indexOf(id) < 0) ids.push(id); });
   f.textContent = L.textContent = sp.textContent = '';
@@ -267,7 +283,7 @@ function draw() {
     var a = S.apps[id] || [], c = el('div', 'card'), t = el('div', 'top'), w = el('div');
     c.id = 'app-' + id;
     t.appendChild(pic(id)); w.appendChild(el('b', '', app(id).name));
-    w.appendChild(el('span', '', a.length ? size(id, a[0]) + 'saved ' + when(a[0].at) : 'Nothing stored yet'));
+    w.appendChild(el('span', '', a.length ? size(id, a[0]) + 'saved ' + when(Math.max(a[0].at, (S.last || {})[id] || 0)) : 'Nothing stored yet'));
     t.appendChild(w); c.appendChild(t);
     var link = SHARED && app(id).url;
     if (a.length || link) {
@@ -293,6 +309,7 @@ $('put').onclick = function () { put(stored()); };
 $('help').onclick = help;
 document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
 document.addEventListener('visibilitychange', function () { if (!document.hidden) draw(); });
+window.addEventListener('storage', function (e) { if (e.key === KEY) draw(); });
 window.addEventListener('pageshow', function (e) { if (e.persisted) arrive(); });
 // An app's Save my code comes here with #saved=<app>.
 function arrive() {

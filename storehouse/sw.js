@@ -1,7 +1,7 @@
 // Opens from the phone's saved copy, then fetches a newer one for next time.
 // Raise the number in CACHE with every change, so phones notice it.
 // Other apps on this website keep their own caches, so only "storehouse-" ones are touched.
-const CACHE = 'storehouse-v2';
+const CACHE = 'storehouse-v3';
 const FILES = ['./', 'app.css', 'app.js', 'hand.woff2', 'manifest.webmanifest', 'house.webmanifest', 'icon-192.png', 'apple-touch-icon.png', 'wordkeeper.png', 'spelldaspeech.png', 'quest.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE)
