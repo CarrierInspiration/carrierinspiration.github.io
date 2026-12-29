@@ -22,7 +22,7 @@ var APPS = {
 var TOPICS = [
   ['Education', ['spelldaspeech', ['Living Words', 'Learn to write by hand']]],
   ['Zambian Disciple Movement', ['wordkeeper', ['Number Your Days', 'Plan your day'], ['Count the Cost', 'Plan your money']]],
-  ['Website', ['quest']] // only for whoever has a save of it
+  ['Website', ['quest']] // see SHOW
 ];
 function app(id) { return APPS[id] || { name: id.charAt(0).toUpperCase() + id.slice(1), unit: 'item', where: 'Tap ', count: function () { return -1; } }; }
 
@@ -103,6 +103,8 @@ if (installed()) try {
   HOUSE = sessionStorage.getItem('cim.house') === '1'; OLD = sessionStorage.getItem('cim.old') === '1';
 } catch (e) {}
 var SHARED = !IOS || HOUSE;
+// The quest page isn't public, so the app shows it only to whoever added it from there (?with=quest, see quest.webmanifest) or has a save of it.
+var SHOW = {}; try { if (/[?&]with=quest/.test(location.search)) localStorage.setItem('cim.show.quest', '1'); SHOW.quest = localStorage.getItem('cim.show.quest'); } catch (e) {}
 function waiting(id) { try { return localStorage.getItem('cim.put.' + id) !== null; } catch (e) { return false; } }
 // Stores each app that changed, without being asked.
 function gather() {
@@ -137,7 +139,7 @@ function $(id) { return document.getElementById(id); }
 function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 function btn(cls, text, fn) { var b = el('button', cls, text); b.type = 'button'; b.onclick = fn; return b; }
 function pic(id) { var i = el('img'); i.src = APPS[id] ? id + '.png' : 'icon-192.png'; i.alt = ''; return i; }
-var timer; function toast(t) { var x = $('toast'); x.textContent = t; x.className = 'on'; clearTimeout(timer); timer = setTimeout(function () { x.className = ''; }, 6000); }
+var timer; function toast(t) { var x = $('toast'); x.textContent = t; x.className = 'on'; clearTimeout(timer); timer = setTimeout(function () { x.className = ''; renew(); }, 6000); }
 function when(t) {
   var d = new Date(t), n = new Date(), y = new Date(); y.setDate(y.getDate() - 1);
   var h = d.getHours() % 12 || 12, m = d.getMinutes(), time = h + ':' + (m < 10 ? '0' : '') + m + (d.getHours() < 12 ? ' AM' : ' PM');
@@ -168,7 +170,7 @@ function screen(title) {
   document.body.style.overflow = 'hidden';
   return d;
 }
-function close() { $('layer').textContent = ''; document.body.style.overflow = ''; if (back && document.contains(back)) back.focus(); }
+function close() { $('layer').textContent = ''; document.body.style.overflow = ''; renew(); if (back && document.contains(back)) back.focus(); }
 function end(d, text) { d.appendChild(btn('btn two wide', text || 'Back', close)); }
 function p(d, t) { d.appendChild(el('p', '', t)); }
 function ol(d, a) { var o = el('ol'); a.forEach(function (x) { o.appendChild(el('li', '', x)); }); d.appendChild(o); }
@@ -184,11 +186,16 @@ function pasteBox(why) {
   b.oninput = function () { var got = find(b.value); if (got.length) { close(); toast(keep(got)); } else bad.textContent = b.value.trim() ? 'That code isn’t whole yet. Copy it again in the app, then paste all of it.' : ''; };
   d.appendChild(b); bad.setAttribute('role', 'alert'); d.appendChild(bad); end(d);
 }
+// A newer version is on the phone: show it, but never while a screen, a message or the phone's Paste question is open.
+var newer = false, asking = false;
+function renew() { if (newer) setTimeout(function () { if (!asking && !$('layer').firstChild && $('toast').className !== 'on') { newer = false; location.reload(); } }, 400); }
 function store() {
   if (!navigator.clipboard || !navigator.clipboard.readText) return pasteBox();
+  asking = true;
   navigator.clipboard.readText().then(function (t) {
+    asking = false;
     var got = find(t); if (got.length) toast(keep(got)); else pasteBox('What you last copied isn’t a save code. Open your app, tap Save my code, and come back. Or paste a code here.');
-  }, function () { pasteBox(); });
+  }, function () { asking = false; pasteBox(); });
 }
 // Where the storage is shared: read each app's progress without any copying.
 function collect() {
@@ -243,8 +250,8 @@ function help(d) {
   p(d, SHARED ? 'Each app saves itself here after every change, so each day is saved by its end without a tap. Your last 14 days are kept.' : 'Copy the code in your app with Save my code, then tap Store a code here.');
   p(d, 'Putting a save back adds what is in it to the app, and deletes nothing. WordKeeper’s saves hold your notes, so share a copy only with people who may read them.');
   if (IOS && SHARED) {
-    d.appendChild(el('h2', '', 'An app with its own picture'));
-    p(d, 'An app you added to your Home Screen by itself keeps separate progress, which this app can’t see. To bring it in, open it there, tap Save my code, then come here and tap Store a code. Once you see everything is here, remove the old picture.');
+    d.appendChild(el('h2', '', 'An app you used before'));
+    p(d, 'To bring in what you did before you added this app, open that app where you used it, tap Save my code, then come here and tap Store a code. Once you see everything is here, remove its old picture.');
   }
 }
 function saves() {
@@ -269,9 +276,9 @@ function saves() {
 function isNew(id) { try { return IOS && HOUSE && !waiting(id) && !localStorage.getItem('cim.new.' + id) && localStorage.getItem(APPS[id].key) === null; } catch (e) { return false; } }
 function firstTime(id) {
   var n = app(id).name, d = screen('Do you already use ' + n + '?');
-  p(d, 'If ' + n + ' has its own picture on your Home Screen, bring that progress in first. Otherwise you would have two separate copies.');
+  p(d, 'If you used ' + n + ' before you added this app, bring your ' + (id === 'wordkeeper' ? 'notes' : 'progress') + ' in first.');
   d.appendChild(el('h2', '', 'Yes, bring it in'));
-  ol(d, ['Go to your Home Screen and open ' + n + ' from its own picture.', (id === 'spelldaspeech' ? 'Tap My words, then ' : id === 'quest' ? 'Under How to play, tap ' : 'Tap ') + 'Save my code.', 'Come back here and tap Store a code.']);
+  ol(d, ['Open ' + n + ' where you used it before: its own picture on your Home Screen, or Safari.', (id === 'spelldaspeech' ? 'Tap My words, then ' : id === 'quest' ? 'Under How to play, tap ' : 'Tap ') + 'Save my code.', 'Come back here and tap Store a code.']);
   d.appendChild(btn('btn wide', 'Store a code', function () { close(); store(); }));
   d.appendChild(el('h2', '', 'No, it is new'));
   var o = el('a', 'btn two wide', 'Open ' + n); o.href = app(id).url; o.onclick = function () { try { localStorage.setItem('cim.new.' + id, '1'); } catch (e) {} }; d.appendChild(o);
@@ -300,12 +307,12 @@ function draw() {
     f.appendChild(n);
   }
   function one(id) {
-    var a = S.apps[id] || [], c = el(SHARED ? 'a' : 'div', 'app'), w = el('div');
+    var a = S.apps[id] || [], link = SHARED || LOOSE, c = el(link ? 'a' : 'div', 'app'), w = el('div');
     c.id = 'app-' + id; c.appendChild(pic(id));
     w.appendChild(el('b', '', app(id).name)); w.appendChild(el('span', '', app(id).line));
     if (a.length) w.appendChild(el('span', 'ok', 'Saved ' + fresh(id)));
     c.appendChild(w);
-    if (SHARED) {
+    if (link) {
       c.href = app(id).url; c.onclick = function (e) { if (isNew(id)) { e.preventDefault(); firstTime(id); } };
       c.insertAdjacentHTML('beforeend', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 4 8 8-8 8"/></svg>');
     }
@@ -316,7 +323,7 @@ function draw() {
     c.appendChild(i); w.appendChild(el('b', '', x[0])); w.appendChild(el('span', '', x[1])); w.appendChild(el('span', 'later', 'Coming soon')); c.appendChild(w); return c;
   }
   TOPICS.forEach(function (t) {
-    var here = t[1].filter(function (x) { return typeof x !== 'string' || APPS[x].shown || (S.apps[x] || []).length; });
+    var here = t[1].filter(function (x) { return typeof x !== 'string' || APPS[x].shown || SHOW[x] || (S.apps[x] || []).length; });
     if (!here.length) return;
     var s = el('section'); s.appendChild(el('h2', '', t[0]));
     here.forEach(function (x) { s.appendChild(typeof x === 'string' ? one(x) : soon(x)); }); L.appendChild(s);
@@ -341,5 +348,11 @@ function arrive() {
 window.addEventListener('hashchange', arrive);
 arrive();
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { scope: './', updateViaCache: 'none' }).catch(function () {});
+if ('serviceWorker' in navigator) {
+  if (navigator.serviceWorker.controller) navigator.serviceWorker.addEventListener('controllerchange', function () { newer = true; renew(); });
+  navigator.serviceWorker.register('sw.js', { scope: './', updateViaCache: 'none' }).then(function (r) {
+    // a Home Screen app can stay open for days, so look again each time it comes back
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) r.update().catch(function () {}); });
+  }).catch(function () {});
+}
 })();

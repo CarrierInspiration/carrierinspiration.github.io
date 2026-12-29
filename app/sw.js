@@ -1,7 +1,7 @@
 // Opens from the phone's saved copy, then fetches a newer one for next time.
-// Raise the number in CACHE with every change, so phones notice it.
+// Raise the number in CACHE with every change: phones then fetch everything anew, and an open page shows it by itself (renew() in app.js).
 // Other apps on this website keep their own caches, so only "ministry-app-" ones are touched.
-const CACHE = 'ministry-app-v2';
+const CACHE = 'ministry-app-v3';
 const FILES = ['./', 'app.css', 'app.js', 'manifest.webmanifest', 'icon-192.png', 'apple-touch-icon.png', 'wordkeeper.png', 'spelldaspeech.png', 'quest.png',
   '../assets/cormorant-garamond-latin-600-normal.woff2', '../assets/inter-latin-500-normal.woff2', '../assets/inter-latin-600-normal.woff2'];
 self.addEventListener('install', e => {
@@ -11,8 +11,11 @@ self.addEventListener('install', e => {
 });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys()
-    .then(ks => Promise.all(ks.filter(k => k.indexOf('ministry-app-') === 0 && k !== CACHE).map(k => caches.delete(k))))
-    .then(() => self.clients.claim()));
+    .then(ks => Promise.all(ks.filter(k => k.indexOf('ministry-app-') === 0 && k !== CACHE).map(k => caches.delete(k)))
+      .then(() => self.clients.claim())
+      .then(() => ks.some(k => k === 'ministry-app-v1' || k === 'ministry-app-v2') ? self.clients.matchAll({ type: 'window' }) : []))
+    // versions 1 and 2 couldn't show a newer one by themselves; not waited for, or the page and this would wait for each other
+    .then(cs => { cs.forEach(c => { c.navigate(c.url.split('#')[0]).catch(() => {}); }); }));
 });
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
