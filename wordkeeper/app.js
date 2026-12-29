@@ -96,6 +96,35 @@ var SaveCode = {
     var dock = /Mac/.test(navigator.platform) && !/Chrome|Firefox/.test(navigator.userAgent) && window.matchMedia && matchMedia('(display-mode: standalone)').matches; // Safari's apps in the Mac Dock
     return SaveCode.housed() || !(ios || dock);
   },
+  // Files a save in Storehouse's own data H, newest first. A save made by itself takes the place of the same day's last one,
+  // but the day's fullest save stays too. Kept: the last 14 days that have a save, up to 30 saves and about 400,000 letters an app.
+  file: function (H, id, code, n, self) {
+    var now = Date.now(), day = function (t) { return new Date(t).toDateString(); }, a = (H.apps[id] || []).slice(), days = {}, many = 0, size = 0, best = null;
+    H.last = H.last || {}; H.last[id] = now;
+    if (self && a[0] && a[0].code === code) return;
+    a = a.filter(function (y) { return y.code !== code; });
+    if (self) {
+      a.forEach(function (y) { if (y.self && day(y.at) === day(now) && y.n > n && (!best || y.n > best.n)) best = y; });
+      a = a.filter(function (y) { return y === best || !(y.self && day(y.at) === day(now)); });
+    }
+    var x = { code: code, at: now, n: n }; if (self) x.self = 1; a.unshift(x);
+    H.apps[id] = a.filter(function (y, i) {
+      if (!days[day(y.at)]) { days[day(y.at)] = 1; many++; }
+      size += y.code.length;
+      return i === 0 || (many <= 14 && i < 30 && size < 400000);
+    });
+  },
+  // Auto-saving: call it when the app opens, a moment after each change, and when the page is hidden.
+  // data: the same as in the app's code. n: how much is in it; 0 is never saved. Does nothing where Storehouse can't be reached.
+  auto: function (app, data, n) {
+    if (!(n > 0) || !SaveCode.inside()) return false;
+    try {
+      if (localStorage.getItem('cim.put.' + app) !== null) return false; // a code is waiting to be joined first
+      var H = JSON.parse(localStorage.getItem('storehouse.v1') || '{}'); H.apps = H.apps || {};
+      SaveCode.file(H, app, SaveCode.pack(app, data), n, true);
+      localStorage.setItem('storehouse.v1', JSON.stringify(H)); return true;
+    } catch (e) { return false; }
+  },
   // Goes to Storehouse, which then stores this app by itself.
   go: function (app) { location.href = '../storehouse/#saved=' + app; },
   // Call straight from a tap. yes() when copied, no() when the phone refused.
@@ -127,8 +156,18 @@ function load() {
   return r || blank();
 }
 function save() {
-  try { localStorage.setItem(KEY, JSON.stringify(S)); return true; }
+  try { localStorage.setItem(KEY, JSON.stringify(S)); clearTimeout(soon); soon = setTimeout(autosave, 1000); return true; }
   catch (e) { toast('This phone did not save that. Turn off Private Browsing, or free some space.'); return false; }
+}
+// Files the notes in Storehouse by itself, where the two share this phone's storage. It reads what is
+// stored, not S, so a note still being written is left out and the code matches Storehouse's own.
+var soon;
+function autosave() {
+  clearTimeout(soon);
+  try {
+    var o = JSON.parse(localStorage.getItem(KEY));
+    if (o && o.notes) SaveCode.auto('wordkeeper', { wordkeeper: 1, notes: o.notes, made: o.made }, o.notes.length);
+  } catch (e) {}
 }
 var S = load(), anchor = today(), lastDay = anchor;
 
@@ -144,7 +183,7 @@ var timer;
 function toast(text, undo) {
   var t = $('toast'); t.textContent = ''; t.appendChild(el('span', '', text));
   if (undo) t.appendChild(btn('', 'Undo', function () { hush(); undo(); }));
-  t.className = 'on'; clearTimeout(timer); timer = setTimeout(hush, undo ? 7000 : 5000);
+  t.className = 'on'; clearTimeout(timer); timer = setTimeout(hush, undo ? 7000 : Math.max(5000, text.length * 75));
 }
 function hush() { clearTimeout(timer); $('toast').className = ''; }
 
@@ -224,7 +263,7 @@ function keepCode() {
   // where Storehouse shares this storage it reads the notes itself; anywhere else the code has to be copied
   if (SaveCode.inside('wordkeeper')) { if (save()) SaveCode.go('wordkeeper'); return; }
   var c = SaveCode.pack('wordkeeper', { wordkeeper: 1, notes: S.notes, made: S.made });
-  SaveCode.copy(c, function () { toast('Copied. Now go to your Home Screen, open Storehouse and tap Store a code.'); }, function () {
+  SaveCode.copy(c, function () { toast('Copied. Now go to your Home Screen, open Storehouse and tap Store a code. Open WordKeeper from inside Storehouse and it saves itself.'); }, function () {
     help(); var b = $('paste'); b.value = c; b.scrollIntoView(); b.focus(); b.setSelectionRange(0, c.length);
     toast('Hold the text in the box and tap Copy.');
   });
@@ -523,6 +562,7 @@ function help() {
   ol(['In the morning, open it and look at your day.', 'All day, tap Add note when something happens or you say you will do something.', 'In the evening, tap Review. Put each note in your schedule and swipe right to delete it, or swipe left and choose the day it matters.']);
   p('A note you haven’t reviewed stays on the board until you do. “2 of 5” means the second of five notes made that day.');
   h('Keep a copy');
+  p(SaveCode.inside('wordkeeper') ? 'WordKeeper saves itself to Storehouse after every change. You don’t need to tap anything.' : 'Open WordKeeper from inside the Storehouse app and it saves itself after every change. From its own picture, it can’t.');
   p('Your notes stay on this phone only. Tap Save my code, then store the code in the Storehouse app. If WordKeeper is ever removed, or you change phones, copy the code from Storehouse and tap Put my notes back.');
   p('The code holds your notes, so share it only with someone who may read them. It is a copy of this moment, so save a new one now and then.');
   var box = el('textarea'); box.id = 'paste'; box.placeholder = 'If the button can’t paste by itself, paste your code here'; box.setAttribute('aria-label', 'Save code');
@@ -555,10 +595,10 @@ function wake() { // a new day may have started while the app was in the backgro
   var t = today();
   if (t !== lastDay) { lastDay = t; anchor = t; if (!$('layer').firstChild) draw(); }
 }
-document.addEventListener('visibilitychange', wake); window.addEventListener('focus', wake); setInterval(wake, 30000);
+document.addEventListener('visibilitychange', function () { if (document.hidden) autosave(); else wake(); }); window.addEventListener('pagehide', autosave); window.addEventListener('focus', wake); setInterval(wake, 30000);
 window.addEventListener('resize', function () { if (!$('layer').firstChild) draw(); });
 window.addEventListener('storage', function (e) { if ($('layer').firstChild) return; if (e.key === KEY) S = load(); if (e.key === KEY || e.key === PUT) draw(); });
-draw();
+draw(); autosave();
 if (broken) toast('This browser is not saving notes. Turn off Private Browsing.');
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});
 if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
