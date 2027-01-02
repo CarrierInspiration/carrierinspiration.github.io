@@ -705,7 +705,7 @@ function tally() { // every completed word, also the cleared ones: all, today, t
 }
 function score() {
   var c = tally(), b = el('div', 'score');
-  b.appendChild(el('b', '', String(c[0]))); b.appendChild(el('span', '', c[0] === 1 ? 'word completed' : 'words completed'));
+  b.appendChild(el('b', '', String(c[0]))); b.appendChild(el('span', '', c[0] === 1 ? 'established word, all time' : 'established words, all time'));
   b.appendChild(el('small', '', 'Today ' + c[1] + '  \u00b7  This week ' + c[2] + '  \u00b7  This month ' + c[3]));
   return b;
 }
