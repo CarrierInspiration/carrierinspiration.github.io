@@ -126,7 +126,8 @@ function coinIn(e,kind,d){ // a whole spinning coin inside a part of a picture
   var base=(D.querySelector('script[src*="motion.js"]')||{src:'/assets/motion.js'}).src.replace(/motion\.js.*/,''),f=el('mo-b','mo-face',e);
   f.style.cssText='position:absolute;left:0;top:0;width:100%;height:100%;background:url("'+base+'coins/'+kind+'-200.png") 0 0/100% 100% no-repeat';late(f,d);edge(kind,e,f,d)}
 function drawnCoins(){var NS='http://www.w3.org/2000/svg',n=0;each('svg image',function(im){
-  var h=im.getAttribute('href')||'',k=(/coins\/(cimco|pneuma|sode)-/.exec(h)||[])[1];if(!k)return;
+  var h=im.getAttribute('href')||'',k=(/coins\/(cimco|pneuma|sode)-/.exec(h)||[])[1],ring=im.previousElementSibling;if(!k||ring&&ring.nodeName==='circle'&&ring.getAttribute('fill')==='#fff')return; // a coin in a white ring, such as the one on the world in the maps, stays still: the empty ring beside a turning coin looked bad
+ 
   var x=+im.getAttribute('x'),y=+im.getAttribute('y'),w=+im.getAttribute('width'),g=D.createElementNS(NS,'g'),d=(n++*1.37)%SPIN,up=im.parentNode;
   function own(e){e.style.transformBox='fill-box';e.style.transformOrigin='50% 50%';late(e,d)} // typed on the element: a copy made by <use> doesn't see rules that begin with svg
   function shape(t,c,o){var e=D.createElementNS(NS,t),a;for(a in o)e.setAttribute(a,o[a]);e.setAttribute('class',c);e.setAttribute('fill',EDGE[k][0]);own(e);g.appendChild(e)}
@@ -181,10 +182,10 @@ function write(stage,box){
 function crowd(stage,box){
   var who=[[128,'#8A5C86','#5B3423','#231510',''],[320,'#3F7C8C','#8B5A3A','#D49A3A','w'],[512,'#6B8846','#7A4A2E','#231510','']],holder=el('mo-b','',stage),s=holder.style;
   s.left=s.top='0';s.width=s.height='100%';s.overflow='hidden';
-  holder.innerHTML=svg('0 0 640 640',who.map(function(p){var eye=function(x){return '<ellipse cx="'+x+'" cy="2" rx="7" ry="8" fill="#fff"/><circle class="p" cx="'+x+'" cy="2" r="4" fill="#1d110c"/>'};
+  holder.innerHTML=svg('0 0 640 640',who.map(function(p){var eye=function(x){return '<circle class="p" cx="'+x+'" cy="2" r="3.800" fill="#1d110c"/>'};
     return '<g transform="translate('+p[0]+' 580)"><path d="M-62 66Q-62 30-30 27H30Q62 30 62 66Z" fill="'+p[1]+'"/>'+[-44,-22,0,22,44].map(function(x){return '<path d="M'+x+' 43l7 8l-7 8l-7-8Z" fill="#FFF3D6"/>'}).join('')
     +'<path d="M-9 18H9V32Q0 38-9 32Z" fill="'+p[2]+'"/><g class="h"><g class="e"><circle cx="-29" cy="3" r="6.500" fill="'+p[2]+'"/><circle cx="29" cy="3" r="6.500" fill="'+p[2]+'"/></g>'
-    +(p[4]?'<ellipse cx="6" cy="-33" rx="15" ry="10" fill="'+p[3]+'"/>':'')+'<circle r="29" fill="'+p[2]+'"/><g class="f">'+eye(-11)+eye(11)+'<path d="M-3 11Q0 14 3 11" fill="none" stroke="#1d110c" stroke-opacity=".45" stroke-width="2.200" stroke-linecap="round"/><path d="M-8 16Q0 24 8 16" fill="none" stroke="#1d110c" stroke-width="3" stroke-linecap="round"/></g>'
+    +(p[4]?'<ellipse cx="6" cy="-33" rx="15" ry="10" fill="'+p[3]+'"/>':'')+'<circle r="29" fill="'+p[2]+'"/><g class="f">'+eye(-11)+eye(11)+'<path d="M-8 16Q0 24 8 16" fill="none" stroke="#1d110c" stroke-width="3" stroke-linecap="round"/></g>'
     +'<path class="t" d="M-30-4Q-32-32 0-32Q32-32 30-4Q17-18 0-18Q-17-18-30-4Z" fill="'+p[3]+'"/></g></g>'}).join(''));
   var heads=[].map.call(holder.querySelectorAll('.h'),function(h,i){return {x:who[i][0],h:h,f:h.querySelector('.f'),e:h.querySelector('.e'),t:h.querySelector('.t'),p:h.querySelectorAll('.p'),a:0,b:.5}}),
   badge=stage.querySelectorAll('.mo-c-act'),n=badge.length,on=-1;
@@ -193,9 +194,9 @@ function crowd(stage,box){
     var bx=(parseFloat(badge[i].style.left)+6)*6.4,by=(parseFloat(badge[i].style.top)+6)*6.4;
     heads.forEach(function(q){var A=Math.max(-1,Math.min(1,(bx-q.x)/230)),B=Math.max(0,Math.min(1,(580-by)/480));
       q.a+=(A-q.a)*.13;q.b+=(B-q.b)*.13;var a=q.a,b=q.b,r=function(v){return v.toFixed(2)};
-      q.h.setAttribute('transform','rotate('+r(a*9)+' 0 24)');q.f.setAttribute('transform','translate('+r(a*8.5)+' '+r(3-b*9)+')');q.e.setAttribute('transform','translate('+r(-a*5)+' '+r(b*4)+')');
+      q.h.setAttribute('transform','rotate('+r(a*9)+' 0 24)');q.f.setAttribute('transform','translate('+r(a*10)+' '+r(4-b*11)+')');q.e.setAttribute('transform','translate('+r(-a*5)+' '+r(b*4)+')');
       q.t.setAttribute('transform','translate('+r(a*2)+' '+r(-b*2)+')');
-      [].forEach.call(q.p,function(z){z.setAttribute('transform','translate('+r(a*3)+' '+r(1-b*4.6)+')')})})}})}
+      [].forEach.call(q.p,function(z){z.setAttribute('transform','translate('+r(a*3)+' '+r(1-b*3)+')')})})}})}
 
 /* cash goes from the donor's hand, along the gold arrow, into the bowl of CIMCO */
 function cash(stage,box){
