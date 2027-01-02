@@ -712,7 +712,7 @@ function transfer(s) { // the button, and under it the two links once the code i
           if (a.url) { location.href = a.url + '#establish'; return; }
           toast(a.name + ' can’t take the code yet. Your marked words stay ready, so tap Transfer again when it opens.');
         });
-        x.appendChild(el('small', '', a.url ? 'Paste it there' : 'Coming soon')); two.appendChild(x);
+        x.appendChild(el('small', '', a.url ? 'Paste it there' : 'Pasting comes soon')); two.appendChild(x);
       });
       out.appendChild(two); w.appendChild(out); out.scrollIntoView(false);
     }
