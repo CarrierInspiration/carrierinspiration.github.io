@@ -61,7 +61,7 @@ var APPS = {
 var TOPICS = [
   ['Education', ['spelldaspeech', ['Living Words', 'Learn to write by hand']], '../education/#map', 'See the map'],
   ['Zambian Disciple Movement', ['wordkeeper', 'number-your-days', ['Count the Cost', 'Plan your money']], '../disciple-movement/', 'See the map'],
-  ['Project PNEUMA', [['Vessel', 'Where donors and ministry workers meet']], '../pneuma/', 'See the page', 'The coin earned by serving'],
+  ['Project PNEUMA', [['Vessel', 'Where donors and ministry workers meet']], '../project-pneuma/', 'See the page', 'A plan to stand behind those who serve'],
   ['Clayworks', [['Clay course', 'Learn to work with clay', '../clayworks/learn/']], '../clayworks/', 'See the page'],
   ['Digital Business Setup', [], '../business/', 'See the page', 'Put a small business online'],
   ['Website', ['quest']] // see SHOW

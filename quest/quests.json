@@ -348,11 +348,11 @@
 "line": "One page that explains the whole project simply, then leads to the coins, the Vessel app and the goals.",
 "img": "pneuma.jpg",
 "who": "claude",
-"doing": true,
+"done": "2027-01-02",
 "links": [
 [
-"See it on your home page now",
-"../#pneuma"
+"Open the page",
+"../project-pneuma/"
 ]
 ],
 "about": {
@@ -581,8 +581,8 @@
 ],
 "links": [
 [
-"See this part of your website now",
-"../#pneuma"
+"See the page it goes on",
+"../project-pneuma/"
 ]
 ],
 "about": {
