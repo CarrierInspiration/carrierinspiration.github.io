@@ -38,7 +38,7 @@ biz:[[126,673],[95,539],[113,402],[179,281],[282,190],[411,141],[549,141],[678,1
   .concat([body([418,405,545,405,548,500,530,530,500,565,460,565,430,530,414,500],0),['cut',35,73.6,30,7.2,'sign',0]],flame(32.6,57,37,65,.2)),
 pneuma:[body([165,272,215,300,222,340,205,375,185,395,235,405,260,470,268,520,250,548,248,600,80,600,75,565,70,520,75,470,90,410,140,392,135,372,112,345,108,310,125,285],0),
   body([800,252,850,275,850,320,855,345,830,375,812,392,870,405,888,470,930,492,938,560,920,578,880,578,880,638,712,638,714,540,692,520,705,440,760,395,748,370,735,340,740,300,770,265],1.3),
-  disc(45.4,47.1,4,0),disc(54.5,47.1,4,1.2),
+  ['coin',45.4,47.1,7.5,'cimco',0],['coin',54.5,47.1,7.5,'pneuma',1.4],
   ['go',28,54,6.4,10,-7,2.8,0,45.4,47.1],['go',62,46.5,6.4,8,5.5,2.8,1.4,45.4,47.1],['go',74,40,6.4,-11,-1.5,2.8,.7,54.5,47.1],['go',50.5,26,6.4,-.5,-9,2.8,2,54.5,47.1],
   ['go',74,76,6.4,-10,12,3.4,.4,45.4,47.1],['go',37,87,6.4,-11,-13,3.4,2.1,45.4,47.1],['go',64,10,6.4,17,12,3.4,1.2,54.5,47.1]],
 edu:[['cut',14.2,19.2,25.4,13.2,'sign',0],['ring',27.1,40.6,12,'#A32A1E',0],['ring',27.1,40.6,12,'#A32A1E',1.1],disc(27.1,40.6,6,0),
@@ -53,7 +53,7 @@ group:[['glow',49.2,56,46,'255,186,80',0]].concat([[22.5,25.4],[59.8,15.6],[87,4
 vessel:[['cut',44.4,5.5,11.2,19,'flame',0,'o'],['glow',50,15,40,'255,190,70',0],['cut',22.5,44,19,17,'bowl',0],['cut',58.8,44,19,17,'bowl',.8],['cut',40,68,20,17.5,'bowl',1.6]],
 cimco:[[37,51.5,4.2],[49.9,33.6,4.2],[62.5,51.5,4.2]].map(function(f,i){return disc(f[0],f[1],f[2],i*.55,'fruit')}).concat([['shine']]),
 pneuma_coin:[['shine']],
-sode:[['cut',28.4,39,8.4,13,'drop',0,'o'],['cut',45.8,31.5,8.4,13.5,'drop',.5,'o'],['cut',62.8,39,8.4,13,'drop',1,'o'],['shine']]};
+sode:[['shine']]};
 PARTS['ministry-logo']=PARTS.logo=lettered([[28.4,32.3,9.8,9],[44.6,12.3,10.2,9],[60.9,32.3,10.2,9]])();
 // the home page shows some pictures with more in them (the person asked for these there)
 var HOME=/^\/(index\.html)?$/.test(location.pathname);
@@ -87,7 +87,7 @@ var CSS='.mo-w{position:relative;display:block;box-sizing:border-box}.mo-w>.mo-i
 +'@keyframes mo-glow{0%,100%{opacity:.08;transform:scale(.85)}50%{opacity:.6;transform:scale(1.08)}}@keyframes mo-ring{0%{opacity:.7;transform:scale(1)}100%{opacity:0;transform:scale(2)}}'
 +'@keyframes mo-go{0%{opacity:0;transform:none}18%{opacity:1}82%{opacity:1}100%{opacity:0;transform:translate(var(--x),var(--y))}}'
 +'@keyframes mo-rise{0%{opacity:0;transform:scale(.5)}20%{opacity:1}75%{opacity:.9}100%{opacity:0;transform:translate(var(--x),-420%) rotate(14deg)}}'
-+'@keyframes mo-drift{0%{transform:scale(1.01)}100%{transform:scale(1.13) translate(var(--x),var(--y))}}@keyframes mo-turn{0%,100%{transform:perspective(900px) rotateY(-24deg)}50%{transform:perspective(900px) rotateY(24deg)}}'
++'@keyframes mo-drift{0%{transform:scale(1.01)}100%{transform:scale(1.13) translate(var(--x),var(--y))}}'
 +'@keyframes mo-shine{0%,30%{transform:translateX(-160%) skewX(-18deg)}75%,100%{transform:translateX(420%) skewX(-18deg)}}@keyframes mo-phone{0%,100%{transform:translateY(0) rotate(-.6deg)}50%{transform:translateY(-9px) rotate(.8deg)}}'
 +'@keyframes mo-dot{0%,70%,100%{opacity:1;transform:none}35%{opacity:.55;transform:scale(1.35)}}'
 +'@keyframes m-sway{0%,100%{transform:rotate(-2.4deg)}50%{transform:rotate(2.4deg)}}@keyframes m-bob{0%,50%,100%{transform:none}25%{transform:translateY(-3px) scale(1,1.035)}}@keyframes m-float{0%,100%{transform:translateX(-7px)}50%{transform:translateX(9px)}}'
@@ -97,15 +97,45 @@ var CSS='.mo-w{position:relative;display:block;box-sizing:border-box}.mo-w>.mo-i
 +mv('breathe',4.2)+mv('nod',4.6)+mv('fruit',4.4)+mv('pop',3.4)+mv('badge',4.8)+mv('sign',3.6)+mv('paper',4.6)+mv('bowl',3.6)+mv('flame',1.5)+mv('drop',2.8)
 +'.mo-on .mo-c-note{animation:mo-notecut 3s ease-in-out infinite}.mo-on .mo-glow{animation:mo-glow 3.4s ease-in-out infinite}.mo-on .mo-ring{animation:mo-ring 2.2s ease-out infinite}'
 +'.mo-on .mo-go{animation:mo-go 3s ease-in-out infinite}.mo-on .mo-note{animation:mo-rise 4.8s ease-out infinite}.mo-on .mo-drift{animation:mo-drift 11s ease-in-out infinite alternate}'
-+'.mo-on .mo-turn{animation:mo-turn 6s ease-in-out infinite}.mo-on .mo-shine mo-c{animation:mo-shine 5s ease-in-out infinite}.mo-on.mo-phone{animation:mo-phone 5s ease-in-out infinite}'
++'.mo-on .mo-shine mo-c{animation:mo-shine 5s ease-in-out infinite}.mo-on.mo-phone{animation:mo-phone 5s ease-in-out infinite}'
 +'.m-sway.mo-on{animation:m-sway 5.6s ease-in-out infinite}.m-bob.mo-on{animation:m-bob 3.6s ease-in-out infinite}.m-float.mo-on{animation:m-float 11s ease-in-out infinite}.m-hover.mo-on{animation:m-hover 3.4s ease-in-out infinite}'
 +'.m-glow.mo-on{animation:m-glow 3s ease-in-out infinite}.m-flame.mo-on{animation:mo-flame 1.5s ease-in-out infinite}.m-pop.mo-on{animation:m-pop 3.6s ease-in-out infinite}.m-smoke.mo-on{animation:m-smoke 3.4s ease-out infinite}'
 +'.m-drop.mo-on{animation:m-drop 1.6s ease-in infinite}.m-flow.mo-on{animation:m-flow 2.6s linear infinite}.m-spin.mo-on{animation:m-spin 24s linear infinite}'
 +'.play span.mo-on{position:relative}.play span.mo-on:after{content:"";position:absolute;left:0;top:0;right:0;bottom:0;border-radius:50%;box-shadow:0 0 0 3px #fff;animation:mo-ring 2.2s ease-out infinite}'
 +'.mo-play{position:fixed;right:16px;bottom:16px;z-index:9;padding:13px 20px;border:0;border-radius:30px;background:#2B1A10;color:#fff;font:600 17px/1.2 Inter,sans-serif;box-shadow:0 2px 10px rgba(0,0,0,.4);cursor:pointer}'
 +'.mo-stop{display:block;margin:22px auto 0;padding:12px 16px;min-height:44px;border:0;background:none;color:inherit;font:500 15px/1.3 Inter,sans-serif;text-decoration:underline;text-underline-offset:3px;cursor:pointer}'
-+'@media print{.mo-s,.mo-play,.mo-stop{display:none!important}.mo-drift,.mo-turn{animation:none!important;transform:none!important}}';
++'@media print{.mo-s,.mo-play,.mo-stop{display:none!important}.mo-drift{animation:none!important;transform:none!important}}';
 function mv(n,s){var o=/breathe|flame|bowl/.test(n)?';transform-origin:50% 100%':n==='drop'?';transform-origin:50% 0':'';return '.mo-on .mo-c-'+n+'{animation:mo-'+n+' '+s+'s ease-in-out infinite'+o+'}'}
+
+/* ---------- coins ----------
+   A coin spins all the way round, drawn flat so that it works the same in pictures and in drawings: its face gets narrow and wide again,
+   the edge shows beside it, and the other side carries the same picture the right way round. */
+var SPIN=6,EDGE={cimco:['#35571D','#6E9A45'],pneuma:['#0A3A8C','#4C86DB'],sode:['#2E1D63','#7A5DBD']};
+CSS+=(function(){var f='',m='',c='',T=3.6,i,a,S,C;
+  function k(p,side){var o=(S*T*side).toFixed(2),w=Math.max(.001,Math.abs(C)).toFixed(3);p=p.toFixed(2)+'%{transform:translateX(';f+=p+o+'%) scaleX('+w+')}';m+=p+(-o)+'%) scaleX('+w+')}'}
+  for(i=0;i<=32;i++){a=i/16*Math.PI;S=Math.sin(a);C=Math.cos(a);var p=i/32*100;c+=p.toFixed(2)+'%{transform:scaleX('+Math.max(.001,Math.abs(S)).toFixed(3)+')}';
+    if(i===8||i===24){k(p-.01,i===8?1:-1);k(p,i===8?-1:1)}else k(p,i>8&&i<24?-1:1)}
+  return '@keyframes mo-face{'+f+'}@keyframes mo-rim{'+m+'}@keyframes mo-core{'+c+'}'})()
++'.mo-on .mo-face{animation:mo-face '+SPIN+'s linear infinite}.mo-on .mo-rim{animation:mo-rim '+SPIN+'s linear infinite}.mo-on .mo-core{animation:mo-core '+SPIN+'s linear infinite}'
++'mo-b.mo-rim,mo-b.mo-core{position:absolute;display:block;top:.4%;height:99.2%}mo-b.mo-rim{left:.4%;width:99.2%;border-radius:50%}mo-b.mo-core{left:46.4%;width:7.2%}mo-b.mo-face{display:block}'
++'.mo-on .mo-face .mo-shine mo-c{animation:mo-sweep '+SPIN/2+'s linear infinite}@keyframes mo-sweep{0%{transform:translateX(-160%) skewX(-18deg)}100%{transform:translateX(420%) skewX(-18deg)}}'
++'@media print{.mo-face,.mo-rim,.mo-core{animation:none!important}}';
+function edge(kind,where,before,d){['rim','core'].forEach(function(c){var e=D.createElement('mo-b');e.className='mo-'+c;
+  e.style.background='repeating-linear-gradient(0deg,'+EDGE[kind][0]+' 0,'+EDGE[kind][0]+' 1.1%,'+EDGE[kind][1]+' 1.5%,'+EDGE[kind][0]+' 2.2%)';late(e,d);where.insertBefore(e,before)})}
+function coinIn(e,kind,d){ // a whole spinning coin inside a part of a picture
+  var base=(D.querySelector('script[src*="motion.js"]')||{src:'/assets/motion.js'}).src.replace(/motion\.js.*/,''),f=el('mo-b','mo-face',e);
+  f.style.cssText='position:absolute;left:0;top:0;width:100%;height:100%;background:url("'+base+'coins/'+kind+'-200.png") 0 0/100% 100% no-repeat';late(f,d);edge(kind,e,f,d)}
+function drawnCoins(){var NS='http://www.w3.org/2000/svg',n=0;each('svg image',function(im){
+  var h=im.getAttribute('href')||'',k=(/coins\/(cimco|pneuma|sode)-/.exec(h)||[])[1];if(!k)return;
+  var x=+im.getAttribute('x'),y=+im.getAttribute('y'),w=+im.getAttribute('width'),g=D.createElementNS(NS,'g'),d=(n++*1.37)%SPIN,up=im.parentNode;
+  function own(e){e.style.transformBox='fill-box';e.style.transformOrigin='50% 50%';late(e,d)} // typed on the element: a copy made by <use> doesn't see rules that begin with svg
+  function shape(t,c,o){var e=D.createElementNS(NS,t),a;for(a in o)e.setAttribute(a,o[a]);e.setAttribute('class',c);e.setAttribute('fill',EDGE[k][0]);own(e);g.appendChild(e)}
+  if(up.children.length===1&&/(^| )m-pop/.test(up.getAttribute('class')||''))up.setAttribute('class',up.getAttribute('class').replace('m-pop',''));
+  up.insertBefore(g,im);g.setAttribute('class','mo-coin');
+  shape('circle','mo-rim',{cx:x+w/2,cy:y+w/2,r:w*.496});shape('rect','mo-core',{x:x+w*.464,y:y+w*.004,width:w*.072,height:w*.992});
+  im.setAttribute('class','mo-face');own(im);g.appendChild(im);
+  var q=g;while(q&&q.nodeName!=='symbol'&&q.nodeName!=='svg')q=q.parentNode;
+  if(q&&q.nodeName==='symbol'){g._use=[];each('use[href="#'+q.id+'"]',function(u){g._use.push(u.ownerSVGElement)})}add(g)})}
 
 var all=[],going=false,wraps=[];
 function add(e){all.push(e)}
@@ -199,8 +229,9 @@ function piece(p,stage,url,ratio,box_){ // ratio: width of the picture divided b
   else if(k==='glow'){round(p[1],p[2],p[3]);s.background='radial-gradient(closest-side,rgba('+p[4]+',.75),rgba('+p[4]+',0))';late(e,p[5])}
   else if(k==='ring'){round(p[1],p[2],p[3]);s.borderColor=p[4];late(e,p[5])}
   else if(k==='go'){round(p[1],p[2],p[3]);s.setProperty('--x',pct(p[4]/p[3]*100));s.setProperty('--y',pct(p[5]/p[3]*100));
-    if(p[8])bg(p[8]-p[3]/2,p[9]-p[3]/2,p[3],p[3]);else{s.background='#FFE9A8';s.boxShadow='0 0 8px 3px rgba(255,214,110,.9)'}
+    if(p[8])coinIn(e,p[8]<50?'cimco':'pneuma',p[7]);else{s.background='#FFE9A8';s.boxShadow='0 0 8px 3px rgba(255,214,110,.9)'}
     late(e,p[7]);s.animationDuration=p[6]+'s'}
+  else if(k==='coin'){round(p[1],p[2],p[3]+.9);s.background='#FFFFFB';s.borderRadius='50%';var q=el('mo-b','',e);q.style.cssText='position:absolute;left:5.4%;top:5.4%;width:89.2%;height:89.2%';coinIn(q,p[4],p[5])}
   else if(k==='note'){box(p[1],p[2],p[3],p[3]*ratio);s.setProperty('--x',p[6]*130+'%');late(e,p[5]);
     e.innerHTML='<svg viewBox="0 0 30 36"><ellipse cx="9" cy="29" rx="8" ry="6" transform="rotate(-18 9 29)" fill="'+p[4]+'"/><path d="M15 28V4L27 10" fill="none" stroke="'+p[4]+'" stroke-width="4"/></svg>'}
 }
@@ -232,7 +263,7 @@ function picture(img){
     img.parentNode.insertBefore(b,img);i.appendChild(img);
     if(photo){var k=wraps.length%4;img.classList.add('mo-drift');img.style.setProperty('--x',[-3,3,2.5,-2.5][k]+'%');img.style.setProperty('--y',[2,-2,3,-3][k]+'%');late(img,k*2)}
     else{w.stage=el('mo-b','mo-s',i);if(n==='ministry-logo'&&ratio<.8)p=PORTRAIT;
-      p.forEach(function(q){piece(q,w.stage,img.currentSrc||img.src,ratio,b)});if(coin){i.className+=' mo-turn';late(i,wraps.length*.8)}}
+      p.forEach(function(q){piece(q,w.stage,img.currentSrc||img.src,ratio,b)});if(coin){var d=wraps.length*1.1%SPIN;i.className+=' mo-face';late(i,d);edge(n==='pneuma_coin'?'pneuma':n,b,i,d);each('.mo-shine mo-c',function(q){late(q,d+SPIN/4)},i)}}
     wraps.push(w);fit(w);add(b);look()}
   if(img.complete&&img.naturalWidth)ready();else img.addEventListener('load',ready,{once:true})
 }
@@ -253,7 +284,7 @@ function soon(){if(!due)due=setTimeout(look,120)}
 function go(v){going=v;if(v)each('.mvi svg,svg.map',function(s){if(s.unpauseAnimations)s.unpauseAnimations()});look();if(stop)stop.textContent=v?'Pause the moving pictures':'Play the moving pictures'}
 
 var stop,css=el('style');css.textContent=CSS;D.head.appendChild(css);
-each('img',picture);drawings();
+drawnCoins();each('img',picture);drawings();
 if(all.length||D.querySelector('.hero img')){
   var foot=D.querySelector('footer .in')||D.querySelector('footer');
   if(foot){stop=el('button','mo-stop');if(/flex/.test(getComputedStyle(foot).display))foot.parentNode.insertBefore(stop,foot.nextSibling);else foot.appendChild(stop);stop.type='button';stop.onclick=function(){var b=D.querySelector('.mo-play');if(b)b.parentNode.removeChild(b);go(!going)}}
