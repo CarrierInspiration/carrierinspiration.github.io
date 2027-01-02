@@ -1,7 +1,7 @@
 // Opens from the phone's saved copy, then fetches a newer one for next time.
 // Raise the number in CACHE with every change: phones then fetch everything anew, and an open page shows it by itself (renew() in app.js).
 // Other apps on this website keep their own caches, so only "ministry-app-" ones are touched.
-const CACHE = 'ministry-app-v21';
+const CACHE = 'ministry-app-v22';
 const FILES = ['./', 'app.css', 'app.js', 'manifest.webmanifest', 'icon-192.png', 'ministry-logo.png', 'apple-touch-icon.png', 'wordkeeper.png', 'spelldaspeech.png', 'quest.png', 'living-words.png', 'number-your-days.png', 'count-the-cost.png', 'vessel.png', 'clay-course.png',
   '../assets/cormorant-garamond-latin-600-normal.woff2', '../assets/inter-latin-500-normal.woff2', '../assets/inter-latin-600-normal.woff2'];
 self.addEventListener('install', e => {
