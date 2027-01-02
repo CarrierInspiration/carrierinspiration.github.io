@@ -542,8 +542,12 @@ function look(n, after) {
   function edit() { write(n, function () { look(n, after); }, done); }
   hush();
   bar(s, '', btn('btn', 'Back', done), btn('btn yellow', 'Edit', edit));
-  var c = note(n, 'div', true); size(c, .58); c.classList.add('grow'); s.appendChild(c);
+  var c = note(n, 'div', true); size(c, .5); c.classList.add('grow'); s.appendChild(c);
   var w = el('div', 'ways');
+  w.appendChild(btn('btn green', 'Establish', function () {
+    remove([id], true); done(); toast('Moved to Established words', function () { restore([id]); done(); });
+  }));
+  s.appendChild(w); w = el('div', 'ways');
   w.appendChild(btn('btn blue', 'Move to another day', function () {
     pick(n, function (d) { var undo = move([id], d); done(); toast('Moved to ' + long(d), function () { undo(); done(); }); }, function () { look(n, after); });
   }));
@@ -935,9 +939,9 @@ function help() {
   p('While you write, the card on the rings says what the word is. On the left, Transaction puts a + or − on the word: + was paid to you, − you paid out. On the right, choose Event, To-Do or Time Log. Set the day and time below. Tap a mark again to take it off.');
   p('In the review, tap Transfer to copy all your marked words as one code for Count the Cost and Number Your Days.');
   h('Move and delete');
-  p('Tap a word to move or delete it. Hold a word down to choose several at once. To write a word for another day, tap that day in the calendar, then Add word. There, swipe left for the next day, or right for the day before.');
+  p('Tap a word to establish, move or delete it. Hold a word down to choose several at once. To write a word for another day, tap that day in the calendar, then Add word. There, swipe left for the next day, or right for the day before.');
   h('Two folders');
-  p('Established words holds what you finished: words you swiped right in Review, and words that arrived in Number Your Days. They stay until you clear them.');
+  p('Established words holds what you finished: words you swiped right in Review, words where you tapped Establish, and words that arrived in Number Your Days. They stay until you clear them.');
   p('Unspoken words holds what you deleted, for 30 days. In both, tap a word to open it, or hold one down to choose several, then restore or delete them.');
   h('Keep a copy');
   p(SaveCode.inside('wordkeeper') ? 'WordKeeper saves itself in the CIM App after every change. You don’t need to tap anything.' : 'Open WordKeeper in the CIM App and it saves itself after every change.');
