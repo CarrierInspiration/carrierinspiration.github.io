@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>WordKeeper</title>
-<meta name="description" content="Sticky notes for the day, and a review each evening. Keep your word.">
+<meta name="description" content="Your words for the day, and a review each evening. Keep your word.">
 <meta name="author" content="Carrier Inspiration Ministries">
 <meta name="theme-color" content="#fff6e0">
 <meta name="mobile-web-app-capable" content="yes">
@@ -19,11 +19,11 @@
 </head>
 <body>
 <div id="app">
-  <section id="top" aria-label="Today's notes">
+  <section id="top" aria-label="Today's words">
     <header><h1>WordKeeper</h1><span id="today"></span></header>
     <div id="board"></div>
     <div class="two">
-      <button id="add" class="btn yellow">Add note</button>
+      <button id="add" class="btn yellow">Add word</button>
       <button id="review" class="btn green">Review</button>
     </div>
   </section>
@@ -40,6 +40,7 @@
 </div>
 <div id="layer"></div>
 <div id="pop" role="dialog" aria-modal="true" aria-label="Month symbols"></div>
+<div id="sel" role="toolbar" aria-label="Chosen words"></div>
 <div id="toast" role="status"></div>
 <noscript>WordKeeper needs JavaScript turned on.</noscript>
 <script src="app.js"></script>

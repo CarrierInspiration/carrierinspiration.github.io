@@ -56,15 +56,31 @@ function short(s) { var d = date(s); return MONTH[d.getMonth()].slice(0, 3) + ' 
 function long(s) { return DAY[wd(s)] + ', ' + short(s); }
 
 // ---- storage. made[day] is how many notes were ever made that day.
-function blank() { return { notes: [], made: {}, view: 'w' }; }
+function blank() { return { notes: [], gone: [], made: {}, view: 'w' }; }
 function goodDay(s) { return typeof s === 'string' && /^\d{4}-\d\d-\d\d$/.test(s) && ymd(date(s)) === s; }
+// What a word can be marked as, each part optional: tx '+' or '-' (money in or out), kind (an event, a to-do or a
+// time log), on (its date) and time. Without tx and kind it is a regular word, and on and time are not kept.
+var KINDS = { event: 'Event', todo: 'To-Do', log: 'Time Log' }, KEEP = 30 * 864e5;
+function goodTime(t) { return typeof t === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(t); }
+function tidy(n) {
+  if (!n || typeof n.text !== 'string' || !goodDay(n.day) || !goodDay(n.due) || !(n.n > 0)) return null;
+  var w = { id: String(n.id), text: n.text, day: n.day, due: n.due, n: Math.floor(n.n) };
+  if (n.tx === '+' || n.tx === '-') w.tx = n.tx;
+  if (KINDS.hasOwnProperty(n.kind)) w.kind = n.kind;
+  if (w.tx || w.kind) { w.on = goodDay(n.on) ? n.on : w.due; if (goodTime(n.time)) w.time = n.time; }
+  return w;
+}
 function clean(o) {
   var r = blank(), seen = {};
   if (!o || !Array.isArray(o.notes)) return null;
-  o.notes.forEach(function (n) {
-    if (!n || typeof n.text !== 'string' || !goodDay(n.day) || !goodDay(n.due) || !(n.n > 0) || seen[n.id]) return;
-    var id = String(n.id); seen[id] = 1;
-    r.notes.push({ id: id, text: n.text, day: n.day, due: n.due, n: Math.floor(n.n) });
+  o.notes.forEach(function (n) { var w = tidy(n); if (w && !seen[w.id]) { seen[w.id] = 1; r.notes.push(w); } });
+  // Deleted words: cut is when, done means the review finished it, sent is when Transfer last copied it. Gone after 30 days.
+  r.gone = [];
+  (Array.isArray(o.gone) ? o.gone : []).forEach(function (n) {
+    var w = tidy(n);
+    if (!w || seen[w.id] || !(n.cut > Date.now() - KEEP)) return;
+    seen[w.id] = 1; w.cut = n.cut; if (n.done) w.done = 1; if (n.sent > 0) w.sent = n.sent;
+    r.gone.push(w);
   });
   Object.keys(o.made || {}).forEach(function (k) { if (goodDay(k) && o.made[k] > 0) r.made[k] = Math.floor(o.made[k]); });
   r.notes.forEach(function (n) { r.made[n.day] = Math.max(r.made[n.day] || 0, n.n); });
@@ -179,6 +195,36 @@ function sym(m) { var s = el('span', 'sym'); s.innerHTML = SYMBOL[m]; s.setAttri
 function order(a, b) { return a.day < b.day ? -1 : a.day > b.day ? 1 : a.n - b.n; }
 function open(d) { return S.notes.filter(function (n) { return n.due <= d; }).sort(order); }
 function onDay(d) { return S.notes.filter(function (n) { return n.due === d; }).sort(order); }
+function find(id, list) { return (list || S.notes).filter(function (n) { return n.id === id; })[0]; }
+function ids(list) { return list.map(function (n) { return n.id; }); }
+function many(c) { return c + (c === 1 ? ' word' : ' words'); }
+function remove(which, done) { // to Deleted words
+  which.forEach(function (id) {
+    var n = find(id); if (!n) return;
+    S.notes.splice(S.notes.indexOf(n), 1);
+    var g = tidy(n); g.cut = Date.now(); if (done) g.done = 1; S.gone.push(g);
+  });
+  save();
+}
+function restore(which) {
+  which.forEach(function (id) {
+    var g = find(id, S.gone); if (!g) return;
+    S.gone.splice(S.gone.indexOf(g), 1); if (!find(id)) S.notes.push(tidy(g));
+  });
+  save();
+}
+// What is still ahead moves with its word; what already happened keeps its own date. Gives back a way to undo it.
+function move(which, d) {
+  var was = [];
+  which.forEach(function (id) {
+    var n = find(id); if (!n) return;
+    was.push([id, n.due, n.on]);
+    if (n.on && (n.kind === 'event' || n.kind === 'todo' || n.on > today())) n.on = d;
+    n.due = d;
+  });
+  save();
+  return function () { was.forEach(function (w) { var n = find(w[0]); if (!n) return; n.due = w[1]; if (w[2]) n.on = w[2]; }); save(); };
+}
 var timer;
 function toast(text, undo) {
   var t = $('toast'); t.textContent = ''; t.appendChild(el('span', '', text));
@@ -197,15 +243,85 @@ function note(n, tag, big, words) {
   k.setAttribute('aria-label', MONTH[mo] + '. What the symbols mean'); k.appendChild(sym(mo)); a.appendChild(k);
   b.appendChild(el('span', '', LETTER[wd(n.day)]));
   b.appendChild(el('span', 'num', n.n + ' of ' + Math.max(n.n, S.made[n.day] || 0)));
-  c.appendChild(a); c.appendChild(words || el('div', 'words', n.text)); c.appendChild(b);
+  if (!words) { words = el('div', 'words'); stamp(words, n); words.appendChild(document.createTextNode(n.text)); }
+  c.appendChild(a); c.appendChild(words); c.appendChild(b);
   return c;
 }
-function slot(n) {
+// How a marked word looks: money gets its sign, an event, a to-do and a time log each their own look.
+var GLYPH = {
+  event: '<svg viewBox="0 0 24 24"><path d="M3 6h18v15H3zM3 11h18M8 3v5M16 3v5"/></svg>',
+  todo: '<svg viewBox="0 0 24 24"><path d="M4 4h16v16H4z"/></svg>',
+  log: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 6.5V12l4 2.5"/></svg>'
+};
+function glyph(kind) { var g = el('span', 'glyph'); g.innerHTML = GLYPH[kind]; g.setAttribute('role', 'img'); g.setAttribute('aria-label', KINDS[kind]); return g; }
+function stamp(w, n) {
+  if (n.kind) { w.className += ' is-' + n.kind; w.appendChild(glyph(n.kind)); }
+  if (n.tx) w.appendChild(el('b', 'sign', n.tx === '+' ? '+ ' : '\u2212 '));
+}
+function slot(n, tap) {
   var s = el('div', 'slot'), q = el('div', 'sq'), c = note(n, 'div');
   // Not a <button>: older iPhones shrink the rows inside one, which pushed the number to the left.
-  c.setAttribute('role', 'button'); c.tabIndex = 0; c.onclick = function () { look(n); };
+  c.setAttribute('role', 'button'); c.tabIndex = 0; c.onclick = function () {
+    if (held) { held = false; return; } // the finger lifting after a long hold
+    if (picked) choose(n.id); else tap();
+  };
+  hold(c, function () { held = true; choose(n.id); }); s.setAttribute('data-id', n.id);
   c.onkeydown = function (e) { if (e.target === c && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); c.onclick(); } };
   q.appendChild(c); s.appendChild(q); return s;
+}
+
+// ---- holding a word down picks it; then a tap picks more
+var picked = null, held = false;
+function hold(c, go) {
+  var t, x, y, touch = 0;
+  function off() { clearTimeout(t); }
+  function on(a, b) { held = false; off(); x = a; y = b; t = setTimeout(go, 480); }
+  function far(a, b) { if (Math.abs(a - x) + Math.abs(b - y) > 10) off(); }
+  c.addEventListener('touchstart', function (e) { touch = Date.now(); if (e.touches.length === 1) on(e.touches[0].clientX, e.touches[0].clientY); else off(); }, { passive: true });
+  c.addEventListener('touchmove', function (e) { far(e.touches[0].clientX, e.touches[0].clientY); }, { passive: true });
+  c.addEventListener('touchend', function () { touch = Date.now(); off(); }); c.addEventListener('touchcancel', off);
+  c.addEventListener('mousedown', function (e) { if (e.button === 0 && Date.now() - touch > 1000) on(e.clientX, e.clientY); });
+  c.addEventListener('mousemove', function (e) { far(e.clientX, e.clientY); });
+  c.addEventListener('mouseup', off); c.addEventListener('mouseleave', off);
+  c.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+}
+function choose(id) {
+  hush(); picked = picked || {};
+  if (picked[id]) delete picked[id]; else picked[id] = 1;
+  if (!Object.keys(picked).length) picked = null;
+  marks();
+}
+function marks() {
+  var b = $('sel'), list = picked ? Object.keys(picked) : [];
+  [].forEach.call(document.querySelectorAll('.slot[data-id]'), function (x) { x.classList[picked && picked[x.getAttribute('data-id')] ? 'add' : 'remove']('picked'); });
+  b.className = picked ? 'on' : '';
+  b.textContent = ''; if (!picked) return;
+  b.appendChild(el('b', '', list.length + ' chosen'));
+  b.appendChild(btn('btn blue', 'Move', function () {
+    var go = here;
+    pick(null, function (d) { var undo = move(list, d); go(); toast(many(list.length) + ' moved to ' + long(d), function () { undo(); go(); }); }, go);
+  }));
+  b.appendChild(btn('btn red', 'Delete', function () {
+    var go = here; unpick(); remove(list); go();
+    toast(many(list.length) + ' deleted', function () { restore(list); go(); });
+  }));
+  b.appendChild(btn('btn', 'Cancel', unpick));
+}
+function unpick() { picked = null; marks(); }
+var here = null; // shows again the view that the words were picked in
+
+// "Are you sure?", on top of whatever is open
+function sure(text, yes, go) {
+  var s = $('pop'), box = el('div', 'box ask');
+  function shut() { s.textContent = ''; s.className = ''; renew(); }
+  s.setAttribute('aria-label', 'Are you sure?');
+  box.appendChild(el('h2', '', 'Are you sure?')); box.appendChild(el('p', '', text));
+  var no = btn('btn', 'No, go back', shut);
+  box.appendChild(btn('btn red', yes, function () { shut(); go(); })); box.appendChild(no);
+  s.textContent = ''; s.appendChild(box); s.className = 'on';
+  s.onclick = function (e) { if (e.target === s) shut(); };
+  s.onkeydown = function (e) { e.stopPropagation(); if (e.key === 'Escape') shut(); };
+  no.focus();
 }
 
 // the month key, on top of whatever is open, so a note being written is not lost
@@ -224,7 +340,8 @@ function months(now) { // all twelve, each with both reasons
 function monthKey(m) {
   var s = $('pop'), box = el('div', 'box'), list = months(m), from = document.activeElement;
   function shut() { s.textContent = ''; s.className = ''; renew(); if (from && from.focus && document.contains(from) && from.tagName !== 'TEXTAREA') from.focus(); }
-  list.insertBefore(el('p', 'tip', 'The symbol on a note shows the month it was made.'), list.firstChild);
+  s.setAttribute('aria-label', 'Month symbols');
+  list.insertBefore(el('p', 'tip', 'The symbol on a word shows the month it was made.'), list.firstChild);
   box.appendChild(list);
   var ok = btn('btn yellow', 'Close', shut); box.appendChild(ok);
   s.textContent = ''; s.appendChild(box); s.className = 'on';
@@ -244,9 +361,10 @@ function join(r) { // adds what is missing, and never changes or removes a note
   var before = JSON.stringify(S), have = {}, count = 0;
   S.notes.forEach(function (n) { have[n.id] = 1; });
   r.notes.forEach(function (n) { if (!have[n.id]) { S.notes.push(n); count++; } });
+  S.gone = S.gone.filter(function (n) { return !find(n.id); });
   Object.keys(r.made).forEach(function (d) { S.made[d] = Math.max(S.made[d] || 0, r.made[d]); });
   if (!save()) { S = JSON.parse(before); return false; }
-  toast(count ? count + (count === 1 ? ' note is' : ' notes are') + ' back.' : 'Your notes are already here.');
+  toast(count ? many(count) + (count === 1 ? ' is' : ' are') + ' back.' : 'Your words are already here.');
   return true;
 }
 function intake() {
@@ -259,7 +377,7 @@ function intake() {
   try { localStorage.removeItem(PUT); } catch (e) {}
 }
 function keepCode() {
-  if (!S.notes.length) { toast('There are no notes to save yet.'); return; }
+  if (!S.notes.length) { toast('There are no words to save yet.'); return; }
   // where Storehouse shares this storage it reads the notes itself; anywhere else the code has to be copied
   if (SaveCode.inside('wordkeeper')) { if (save()) SaveCode.go('wordkeeper'); return; }
   var c = SaveCode.pack('wordkeeper', { wordkeeper: 1, notes: S.notes, made: S.made });
@@ -317,14 +435,14 @@ function draw() {
   var t = today(), list = open(t), board = $('board');
   $('today').textContent = long(t);
   board.textContent = '';
-  if (!list.length) board.appendChild(el('div', 'empty', S.made[t] ? 'Every note is reviewed. Add another when something comes up.' : 'What did you say you would do today? Tap Add note and write it down.'));
+  if (!list.length) board.appendChild(el('div', 'empty', S.made[t] ? 'Every word is reviewed. Add another when something comes up.' : 'What did you say you would do today? Tap Add word and write it down.'));
   // only in an app that has never held a note, such as one just installed again
-  if (!S.notes.length && !Object.keys(S.made).length) board.appendChild(btn('back', 'Had notes before? Restore my progress', putBack));
-  list.forEach(function (n) { board.appendChild(slot(n)); });
+  if (!S.notes.length && !Object.keys(S.made).length) board.appendChild(btn('back', 'Had words before? Restore my progress', putBack));
+  list.forEach(function (n) { board.appendChild(slot(n, function () { look(n); })); });
   fit(list.length);
   $('review').textContent = list.length ? 'Review (' + list.length + ')' : 'Review';
-  $('help').textContent = 'How it works';
-  calendar();
+  $('help').textContent = 'Menu';
+  calendar(); here = close; marks();
 }
 function tiny() { return window.innerHeight <= 600; }
 function minis(d, max, bare, skip) { // bare: past max, only the count fits. skip: a note to leave out
@@ -351,7 +469,7 @@ function grid(first, fill) {
 }
 function cell(d, inside, max) {
   var n = onDay(d).length, b = btn('day' + (inside ? '' : ' out') + (d === today() ? ' now' : ''), null, function () { dayScreen(d); });
-  b.setAttribute('aria-label', long(d) + ', ' + n + (n === 1 ? ' note' : ' notes'));
+  b.setAttribute('aria-label', long(d) + ', ' + n + (n === 1 ? ' word' : ' words'));
   b.appendChild(el('span', '', date(d).getDate())); b.appendChild(minis(d, max, tiny() && S.view === 'm'));
   return b;
 }
@@ -385,6 +503,7 @@ function renew() { if (stale && !$('layer').firstChild && !$('pop').firstChild) 
 var back, keys = null;
 function screen(cls) {
   var l = $('layer'), s = el('div', 'screen ' + (cls || ''));
+  if (picked) unpick();
   if (!l.firstChild) back = document.activeElement;
   l.textContent = ''; l.appendChild(s); keys = null; $('app').setAttribute('aria-hidden', 'true');
   s.setAttribute('role', 'dialog'); s.setAttribute('aria-modal', 'true');
@@ -399,42 +518,118 @@ function bar(s, title, left, right) {
 }
 function size(c, part) { var z = Math.floor(Math.min(window.innerWidth * .84, 350, window.innerHeight * part)); c.style.width = c.style.height = z + 'px'; }
 
-// one note, close up: to read and to edit. Deleting and keeping belong to the review only.
+// one word, close up: to read, edit, move or delete
 function look(n, after) {
-  var done = after || close, s = screen('look');
+  var done = after || close, s = screen('look'), id = n.id;
   function edit() { write(n, function () { look(n, after); }, done); }
   hush();
   bar(s, '', btn('btn', 'Back', done), btn('btn yellow', 'Edit', edit));
-  var c = note(n, 'div', true); size(c, .62); c.classList.add('grow'); s.appendChild(c);
+  var c = note(n, 'div', true); size(c, .58); c.classList.add('grow'); s.appendChild(c);
+  var w = el('div', 'ways');
+  w.appendChild(btn('btn blue', 'Move to another day', function () {
+    pick(n, function (d) { var undo = move([id], d); done(); toast('Moved to ' + long(d), function () { undo(); done(); }); }, function () { look(n, after); });
+  }));
+  w.appendChild(btn('btn red', 'Delete', function () {
+    remove([id]); done(); toast('Word deleted', function () { restore([id]); done(); });
+  }));
+  s.appendChild(w);
   s.onclick = function (e) { if (e.target === s) done(); };
   keys = function (e) { if (e.key === 'Escape') done(); };
 }
 
-// after: where Save and Cancel go. away: where a tap outside the note goes, which also saves.
-function write(old, after, away) {
-  var t = today(), done = after || close, s = screen('writing'), box = el('textarea', 'words');
-  var n = old || { day: t, due: t, n: (S.made[t] || 0) + 1 };
-  if (!old) S.made[t] = n.n; // so the note already reads "3 of 3" while it is written
-  box.maxLength = 600; box.value = old ? old.text : ''; box.placeholder = 'Write it down…'; box.setAttribute('aria-label', 'Your note');
+function clock(x) { return ('0' + x.getHours()).slice(-2) + ':' + ('0' + x.getMinutes()).slice(-2); }
+// The card on three rings under a word being written. k holds the marks until the word is saved.
+function card(k, n, old, changed) {
+  var t = today(), born = old ? new Date(parseInt(n.id.slice(0, -5), 36)) : new Date();
+  if (old && !(born > 0 && ymd(born) === n.day)) born = null; // an id from elsewhere doesn't tell the time
+  var m = el('div', 'meta'), left = el('div', 'side'), right = el('div', 'side'), when = el('div', 'when2'), all = [];
+  function guess() { // a first date and time, until the person sets their own
+    if (!k.tx && !k.kind && !k.touched) { k.on = n.due; return; }
+    if (k.own) return;
+    var past = k.kind === 'log' || (k.tx && !k.kind);
+    k.on = past ? (n.due > t ? n.due : n.day) : n.due < t ? t : n.due;
+    if (k.set) return;
+    var hour = new Date(); hour.setHours(hour.getHours() + 1, 0, 0, 0);
+    k.time = past ? (k.on === n.day && born ? clock(born) : '') : k.kind === 'event' && k.on === t && ymd(hour) === t ? clock(hour) : '';
+  }
+  function tog(side, name, on, tap) {
+    var b = btn('tog', null, function () { tap(); guess(); show(); changed(); });
+    b.appendChild(el('i')); b.appendChild(el('span', '', name)); side.appendChild(b); all.push([b, on]);
+  }
+  left.appendChild(el('small', '', 'Count the Cost')); right.appendChild(el('small', '', 'Number Your Days'));
+  tog(left, 'Transaction', function () { return !!k.tx; }, function () { k.tx = k.tx ? '' : '-'; });
+  ['event', 'todo', 'log'].forEach(function (x) { tog(right, KINDS[x], function () { return k.kind === x; }, function () { k.kind = k.kind === x ? '' : x; }); });
+  var tip = el('p', 'tipline'); left.appendChild(tip);
+  function field(type, name) { var l = el('label', '', name), i = el('input'); i.type = type; l.appendChild(i); when.appendChild(l); return i; }
+  var d = field('date', 'Day'), h = field('time', 'Time');
+  d.onchange = function () { if (goodDay(d.value)) { k.on = d.value; k.own = k.touched = true; } else d.value = k.on; };
+  h.onchange = function () { k.time = goodTime(h.value.slice(0, 5)) ? h.value.slice(0, 5) : ''; k.set = true; };
+  function show() {
+    all.forEach(function (x) { var on = x[1](); x[0].className = 'tog' + (on ? ' on' : ''); x[0].setAttribute('aria-pressed', on ? 'true' : 'false'); });
+    d.value = k.on; h.value = k.time || ''; h.parentNode.style.visibility = k.tx || k.kind ? '' : 'hidden';
+    tip.textContent = k.tx ? (k.tx === '+' ? 'Paid to you' : 'Paid out') + '. Tap + or \u2212 on the word to change it.' : '';
+  }
+  var two = el('div', 'sides'); two.appendChild(left); two.appendChild(right); m.appendChild(two); m.appendChild(when);
+  guess(); show(); m.show = show;
+  return m;
+}
+
+// after: where Save and Cancel go. away: where a tap outside the word goes, which also saves. day: the day a new word is for.
+function write(old, after, away, day) {
+  var t = today(), done = after || close, s = screen('writing'), box = el('textarea');
+  var n = old || { day: t, due: day || t, n: (S.made[t] || 0) + 1 };
+  var k = { tx: n.tx || '', kind: n.kind || '', on: n.on || n.due, time: n.time || '', own: !!n.on, set: !!n.on };
+  if (!old) S.made[t] = n.n; // so the word already reads "3 of 3" while it is written
+  box.maxLength = 600; box.value = old ? old.text : ''; box.placeholder = 'Write it down…'; box.setAttribute('aria-label', 'Your word');
   function out() { if (!old) S.made[t]--; done(); }
-  bar(s, old ? 'Your note' : 'New note', btn('btn', 'Cancel', out), btn('btn green', 'Save', function () {
+  bar(s, old ? 'Your word' : 'New word', btn('btn', 'Cancel', out), btn('btn green', 'Save', function () {
     if (box.value.trim()) store(done); else box.focus();
   }));
+  function put(w, text) { // the marks go onto the word, and a day set on the card moves the word there
+    var was = w.due, marked = k.tx || k.kind;
+    w.text = text;
+    if (k.touched) w.due = k.on;
+    ['tx', 'kind', 'on', 'time'].forEach(function (x) { if (marked && k[x]) w[x] = k[x]; else delete w[x]; });
+    return w.due !== was && w.due > today() ? w.due : '';
+  }
   function store(go) {
-    var text = box.value.trim();
-    if (old) { old.text = text; save(); go(); return; }
+    var text = box.value.trim(), to, before;
+    if (old) {
+      before = tidy(old); to = put(old, text);
+      if (!save()) { ['tx', 'kind', 'on', 'time', 'due', 'text'].forEach(function (x) { if (before[x]) old[x] = before[x]; else delete old[x]; }); return; }
+      if (to) { done = away || done; (away || go)(); toast('Moved to ' + long(to)); } else go();
+      return;
+    }
     var now = today(); // the day may have turned while writing
-    if (now !== t) { S.made[t]--; n = { day: now, due: now, n: (S.made[now] || 0) + 1 }; S.made[now] = n.n; }
-    n.id = Date.now().toString(36) + Math.random().toString(36).slice(2, 7); n.text = text;
+    if (now !== t) { S.made[t]--; if (k.on === t && !k.own) k.on = now; n = { day: now, due: n.due === t ? now : n.due, n: (S.made[now] || 0) + 1 }; S.made[now] = n.n; }
+    n.id = Date.now().toString(36) + Math.random().toString(36).slice(2, 7); to = put(n, text);
     S.notes.push(n);
     if (!save()) { S.notes.pop(); S.made[n.day]--; t = n.day; S.made[t]++; return; }
-    go(); $('board').scrollTop = 1e6;
+    go(); $('board').scrollTop = 1e6; if (to) toast('Saved for ' + long(to));
   }
-  var c = note(n, 'div', true, box); size(c, .46); s.appendChild(c); s.scrollTop = 0;
-  s.appendChild(el('p', 'say', 'Tap anywhere outside the note to save it.'));
+  function leave() { if (box.value.trim()) store(away || done); else if (old) (away || done)(); else out(); }
+  var line = el('div', 'line'), lead = el('div', 'lead');
+  line.appendChild(lead); line.appendChild(box);
+  var c = note(n, 'div', true, line), fold = el('div', 'fold');
+  function dress() {
+    lead.textContent = ''; line.className = 'line' + (k.kind ? ' is-' + k.kind : ''); box.className = 'words';
+    if (k.tx) ['+', '-'].forEach(function (x) {
+      var b = btn('plus' + (k.tx === x ? ' on' : ''), x === '+' ? '+' : '\u2212', function () { k.tx = x; dress(); m.show(); });
+      b.setAttribute('aria-label', x === '+' ? 'Paid to you' : 'Paid out'); b.setAttribute('aria-pressed', k.tx === x ? 'true' : 'false'); lead.appendChild(b);
+    });
+    if (k.kind) lead.appendChild(glyph(k.kind));
+    lead.style.display = k.tx || k.kind ? '' : 'none';
+  }
+  var m = card(k, n, old, dress); dress();
+  c.style.width = Math.floor(Math.min(window.innerWidth * .9, 350)) + 'px'; c.style.height = Math.round(Math.max(150, Math.min(260, window.innerHeight * .33))) + 'px'; fold.style.width = c.style.width;
+  fold.appendChild(c); [0, 1, 2].forEach(function (i) { fold.appendChild(el('i', 'ring r' + i)); }); fold.appendChild(m);
+  s.appendChild(fold); s.scrollTop = 0;
+  var low = el('div', 'two'); low.appendChild(btn('btn green', 'Save', leave)); s.appendChild(low);
+  s.appendChild(el('p', 'say', 'Or tap anywhere outside to save.'));
   s.onclick = function (e) {
-    for (var x = e.target; x && x !== s; x = x.parentNode) if (x === c || x.tagName === 'BUTTON') return;
-    if (box.value.trim()) store(away || done); else if (old) (away || done)(); else out();
+    for (var x = e.target; x && x !== s; x = x.parentNode) if (x === fold || x.tagName === 'BUTTON') return;
+    if (!document.contains(e.target)) return; // a + or - that was just drawn again
+    leave();
   };
   keys = function (e) { if (e.key === 'Escape') out(); };
   box.focus();
@@ -442,36 +637,124 @@ function write(old, after, away) {
 
 function dayScreen(d) {
   var s = screen(), l = onDay(d);
-  bar(s, long(d), btn('btn', 'Back', close));
-  if (!l.length) s.appendChild(el('div', 'empty', d < today() ? 'Nothing is left from this day.' : 'No notes for this day yet.'));
+  function again() { dayScreen(d); }
+  bar(s, long(d), btn('btn', 'Back', close), d >= today() ? btn('btn yellow', 'Add word', function () { write(null, again, again, d); }) : null);
+  if (!l.length) s.appendChild(el('div', 'empty', d < today() ? 'Nothing is left from this day.' : 'No words for this day yet.'));
   var w = el('div', 'list');
-  l.forEach(function (n) { var x = slot(n); x.firstChild.firstChild.onclick = function () { look(n, function () { dayScreen(d); }); }; w.appendChild(x); });
-  s.appendChild(w); keys = function (e) { if (e.key === 'Escape') close(); };
+  l.forEach(function (n) { w.appendChild(slot(n, function () { look(n, again); })); });
+  s.appendChild(w); here = again; keys = function (e) { if (e.key === 'Escape') close(); };
+}
+
+// ---- deleted words, kept for 30 days
+function bin() {
+  var s = screen('bin'), on = {}, l = S.gone.slice().sort(function (a, b) { return b.cut - a.cut; });
+  bar(s, 'Deleted words', btn('btn', 'Back', help));
+  keys = function (e) { if (e.key === 'Escape') help(); };
+  if (!l.length) { s.appendChild(el('div', 'empty', 'There are no deleted words.')); return; }
+  s.appendChild(el('p', 'say', 'Tap the words you want. Each one is emptied by itself 30 days after it was deleted.'));
+  function chosen() { return Object.keys(on); }
+  var row = el('div', 'three');
+  var back = btn('btn green', '', function () { var c = chosen(); restore(c); bin(); toast(many(c.length) + (c.length === 1 ? ' is' : ' are') + ' back'); });
+  var del = btn('btn', '', function () { var c = chosen(); sure(many(c.length) + ' will be gone for good.', 'Yes, delete', function () { wipe(c); }); });
+  var all = btn('btn red', 'Delete all', function () { sure('All ' + many(l.length) + ' in this folder will be gone for good.', 'Yes, delete all', function () { wipe(ids(l)); }); });
+  function wipe(c) { S.gone = S.gone.filter(function (n) { return c.indexOf(n.id) < 0; }); save(); bin(); toast(many(c.length) + ' deleted for good'); }
+  function show() { var c = chosen().length; back.textContent = 'Restore' + (c ? ' (' + c + ')' : ''); del.textContent = 'Delete' + (c ? ' (' + c + ')' : ''); back.disabled = del.disabled = !c; }
+  row.appendChild(back); row.appendChild(del); row.appendChild(all); s.appendChild(row);
+  var w = el('div', 'list');
+  l.forEach(function (n) {
+    var x = el('div', 'slot'), q = el('div', 'sq'), c = note(n, 'div'), left = Math.max(1, Math.ceil((n.cut + KEEP - Date.now()) / 864e5));
+    c.setAttribute('role', 'button'); c.tabIndex = 0; c.setAttribute('aria-pressed', 'false');
+    c.onclick = function () { if (on[n.id]) delete on[n.id]; else on[n.id] = 1; x.className = 'slot' + (on[n.id] ? ' picked' : ''); c.setAttribute('aria-pressed', on[n.id] ? 'true' : 'false'); show(); };
+    c.onkeydown = function (e) { if (e.target === c && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); c.onclick(); } };
+    q.appendChild(c); x.appendChild(q); x.appendChild(el('small', 'left', left + (left === 1 ? ' day left' : ' days left'))); w.appendChild(x);
+  });
+  show(); s.appendChild(w);
+}
+function clearAll() {
+  var l = ids(S.notes);
+  if (!l.length) { toast('There are no words to clear.'); return; }
+  sure('This clears ' + (l.length === 1 ? 'your 1 word' : 'all ' + l.length + ' words') + ', on every day, also the days ahead. You can bring them back from Deleted words for 30 days.', 'Yes, clear all words', function () {
+    remove(l); close(); toast('All words cleared', function () { restore(l); draw(); });
+  });
+}
+
+// ---- transfer: the marked words as one code for Count the Cost and Number Your Days.
+// The format is described in the project's save-codes/transfer-code.md. Give an app its address here once it can
+// read the code; it is opened with #establish, and until then its link says that it is coming.
+var TO = { cost: { name: 'Count the Cost', url: '' }, days: { name: 'Number Your Days', url: '' } };
+function amount(text) { // only when the word holds one plain number, such as 500, K500 or 1,250.50
+  var m = text.replace(/(\d),(?=\d{3}(?!\d))/g, '$1').match(/\d+(?:[.:\/-]\d+)*(?:[a-z]+)?/gi) || [];
+  return m.length === 1 && /^\d+(\.\d+)?$/.test(m[0]) ? parseFloat(m[0]) : null;
+}
+function marked() { // also what the review finished, until it was copied for an app that could take it
+  return S.notes.concat(S.gone.filter(function (n) { return n.done && (!n.sent || n.sent > Date.now() - 432e5); })).filter(function (n) { return n.tx || n.kind; }).sort(order);
+}
+function parcel(list) {
+  var items = [];
+  list.forEach(function (n) {
+    function add(type, more) { var x = { id: n.id, type: type, text: n.text, date: n.on, time: n.time || null }; Object.keys(more || {}).forEach(function (k) { x[k] = more[k]; }); items.push(x); }
+    if (n.tx) add('transaction', { sign: n.tx, amount: amount(n.text) });
+    if (n.kind) add(n.kind === 'log' ? 'timelog' : n.kind);
+  });
+  return { transfer: 1, from: 'wordkeeper', at: new Date().toISOString(), items: items };
+}
+function transfer(s) { // the button, and under it the two links once the code is copied
+  var w = el('div', 'transfer'), c = marked().length;
+  var b = btn('btn yellow', 'Transfer' + (c ? ' (' + c + ')' : ''), function () {
+    var l = marked(), p = parcel(l), code = SaveCode.pack('transfer', p), out = el('div', 'out');
+    if (!l.length) { toast('No word is marked yet. Tap Edit on a word and mark it as a transaction, event, to-do or time log.'); return; }
+    if (w.lastChild !== b) w.removeChild(w.lastChild);
+    function links(text) {
+      out.appendChild(el('p', '', text));
+      var two = el('div', 'ways');
+      ['cost', 'days'].forEach(function (k) {
+        var a = TO[k], x = btn('btn link' + (a.url ? '' : ' soon'), a.name, function () {
+          if (a.url) { location.href = a.url + '#establish'; return; }
+          toast(a.name + ' can’t take the code yet. Your marked words stay ready, so tap Transfer again when it opens.');
+        });
+        x.appendChild(el('small', '', a.url ? 'Paste it there' : 'Coming soon')); two.appendChild(x);
+      });
+      out.appendChild(two); w.appendChild(out); out.scrollIntoView(false);
+    }
+    SaveCode.copy(code, function () {
+      l.forEach(function (n) { if (n.cut && (!n.tx || TO.cost.url) && (!n.kind || TO.days.url)) n.sent = Date.now(); }); save();
+      var by = {}, say = [];
+      p.items.forEach(function (x) { by[x.type] = (by[x.type] || 0) + 1; });
+      [['transaction', 'transaction'], ['event', 'event'], ['todo', 'to-do'], ['timelog', 'time log']].forEach(function (x) { if (by[x[0]]) say.push(by[x[0]] + ' ' + x[1] + (by[x[0]] > 1 ? 's' : '')); });
+      links('Code copied: ' + say.join(', ') + '.');
+    }, function () {
+      var t = el('textarea'); t.value = code; t.readOnly = true; t.setAttribute('aria-label', 'Transfer code'); out.appendChild(t);
+      links('Hold the text in the box and tap Copy.'); t.focus(); t.setSelectionRange(0, code.length);
+    });
+  });
+  w.appendChild(b); s.appendChild(w);
 }
 
 // ---- review, one note at a time
 function review() {
-  var ids = open(today()).map(function (n) { return n.id; }), at = 0;
-  function get(id) { return S.notes.filter(function (n) { return n.id === id; })[0]; }
+  var all = ids(open(today())), at = 0;
   function show() {
-    var s = screen('reviewing'), n = get(ids[at]);
-    if (at >= ids.length) {
+    while (at < all.length && !find(all[at])) at++;
+    var s = screen('reviewing'), n = find(all[at]);
+    if (!n) {
       bar(s, '');
       var e = el('div', 'end');
-      e.appendChild(el('p', '', ids.length ? 'All reviewed. Now go and keep your word.' : 'Nothing to review right now.'));
+      e.appendChild(el('p', '', all.length ? 'All reviewed. Now go and keep your word.' : 'Nothing to review right now.'));
       e.appendChild(el('small', '', '“Let your ‘Yes’ be ‘Yes’ and your ‘No’ be ‘No.’” Matthew 5:37'));
-      e.appendChild(btn('btn green', 'Finish', function () { hush(); close(); })); s.appendChild(e);
+      e.appendChild(btn('btn green', 'Finish', function () { hush(); close(); })); transfer(e); s.appendChild(e);
       keys = function (k) { if (k.key === 'Escape') close(); };
       return;
     }
-    bar(s, 'Note ' + (at + 1) + ' of ' + ids.length, btn('btn', 'Stop', close));
-    var c = note(n, 'div', true), stamp = el('div', 'stamp'); c.id = 'card'; c.appendChild(stamp); size(c, .5); s.appendChild(c);
+    bar(s, 'Word ' + (at + 1) + ' of ' + all.length, btn('btn', 'Stop', close), btn('btn yellow', 'Edit', function () {
+      hush(); write(n, function () { if (n.due > today()) at++; show(); });
+    }));
+    var c = note(n, 'div', true), mark = el('div', 'stamp'); c.id = 'card'; c.appendChild(mark); size(c, .44); s.appendChild(c);
     var w = el('div', 'ways');
     var l = btn('btn blue', '← Keep', function () { fly(-1); }), r = btn('btn green', 'Done →', function () { fly(1); });
     l.appendChild(el('small', '', 'for another day')); r.appendChild(el('small', '', 'action item made'));
     w.appendChild(l); w.appendChild(r); s.appendChild(w);
-    s.appendChild(el('p', 'say', 'Put it in your schedule, then swipe right to delete it. Or swipe left to keep it for the day it matters.'));
-    drag(c, stamp, fly);
+    s.appendChild(el('p', 'say', 'Put it in your schedule, then swipe right. Or swipe left to keep it for the day it matters.'));
+    drag(c, mark, fly); transfer(s);
     var gone = false;
     function fly(way) {
       if (gone) return; gone = true;
@@ -481,15 +764,15 @@ function review() {
     keys = function (k) { if (k.key === 'ArrowLeft') fly(-1); else if (k.key === 'ArrowRight') fly(1); else if (k.key === 'Escape') close(); };
   }
   function drop(n) {
-    var i = S.notes.indexOf(n), was = at;
-    S.notes.splice(i, 1); save(); at++; show();
-    toast('Note deleted', function () { S.notes.push(n); save(); at = was; show(); });
+    var was = at, id = n.id;
+    remove([id], true); at++; show();
+    toast('Word done', function () { restore([id]); at = was; show(); });
   }
   function keep(n) {
     pick(n, function (d) {
-      var old = n.due, was = at;
-      n.due = d; save(); at++; show();
-      toast('Kept for ' + long(d), function () { n.due = old; save(); at = was; show(); });
+      var was = at, undo = move([n.id], d);
+      at++; show();
+      toast('Kept for ' + long(d), function () { undo(); at = was; show(); });
     }, show);
   }
   hush(); show();
@@ -503,7 +786,7 @@ function drag(c, stamp, fly) {
     if (!side) return;
     if (e.cancelable) e.preventDefault();
     dx = x - x0; c.style.transform = 'translateX(' + dx + 'px) rotate(' + dx / 18 + 'deg)';
-    stamp.textContent = dx > 0 ? 'Done, delete it' : 'Keep for another day'; stamp.style.opacity = Math.min(1, Math.abs(dx) / 70);
+    stamp.textContent = dx > 0 ? 'Done' : 'Keep for another day'; stamp.style.opacity = Math.min(1, Math.abs(dx) / 70);
   }
   function end(cancel) {
     if (x0 === null) return; x0 = null;
@@ -537,11 +820,11 @@ function pick(n, chosen, cancel) {
     grid(first, function (d, inside) {
       var c = btn('day' + (d === t ? ' now' : ''), null, function () { chosen(d); });
       var on = onDay(d).filter(function (x) { return x !== n; }).length;
-      c.appendChild(el('span', '', date(d).getDate())); c.appendChild(minis(d, tiny() ? 3 : 6, ' notes', n));
-      c.setAttribute('aria-label', long(d) + (on ? ', ' + on + (on === 1 ? ' note' : ' notes') : '')); c.disabled = d < t; if (!inside && c.disabled) c.style.visibility = 'hidden';
+      c.appendChild(el('span', '', date(d).getDate())); c.appendChild(minis(d, tiny() ? 3 : 6, ' words', n));
+      c.setAttribute('aria-label', long(d) + (on ? ', ' + on + (on === 1 ? ' word' : ' words') : '')); c.disabled = d < t; if (!inside && c.disabled) c.style.visibility = 'hidden';
       return c;
     }).forEach(function (w) { s.appendChild(w); });
-    s.appendChild(el('p', 'say', 'Tap the day this note matters. The little squares are notes already on that day.'));
+    s.appendChild(el('p', 'say', 'Tap the day ' + (n ? 'this word matters' : 'these words matter') + '. The little squares are words already on that day.'));
     keys = function (e) { if (e.key === 'Escape') cancel(); };
   })();
 }
@@ -550,17 +833,25 @@ function pick(n, chosen, cancel) {
 function apple() { return /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); }
 function help() {
   var s = screen('how');
-  bar(s, 'How it works', btn('btn', 'Back', close));
+  bar(s, 'Menu', btn('btn', 'Back', close));
   function h(x) { s.appendChild(el('h2', '', x)); }
   function p(x) { s.appendChild(el('p', '', x)); }
   function ol(a) { var o = el('ol'); a.forEach(function (x) { o.appendChild(el('li', '', x)); }); s.appendChild(o); }
-  h('Each day');
-  ol(['In the morning, open it and look at your day.', 'All day, tap Add note when something happens or you say you will do something.', 'In the evening, tap Review. Put each note in your schedule and swipe right to delete it, or swipe left and choose the day it matters.']);
-  p('A note you haven’t reviewed stays on the board until you do. “2 of 5” means the second of five notes made that day.');
+  var mine = el('div', 'two');
+  mine.appendChild(btn('btn blue', 'Deleted words' + (S.gone.length ? ' (' + S.gone.length + ')' : ''), bin));
+  mine.appendChild(btn('btn red', 'Clear all words', clearAll)); s.appendChild(mine);
+  h('How it works');
+  ol(['In the morning, open it and look at your day.', 'All day, tap Add word when something happens or you say you will do something.', 'In the evening, tap Review. Put each word in your schedule and swipe right when it is done, or swipe left and choose the day it matters.']);
+  p('A word you haven’t reviewed stays on the board until you do. “2 of 5” means the second of five words made that day.');
+  h('Mark a word');
+  p('While you write, the card on the rings says what the word is. On the left, Transaction puts a + or − on the word: + was paid to you, − you paid out. On the right, choose Event, To-Do or Time Log. Set the day and time below. Tap a mark again to take it off.');
+  p('In the review, tap Transfer to copy all your marked words as one code for Count the Cost and Number Your Days.');
+  h('Move and delete');
+  p('Tap a word to move or delete it. Hold a word down to choose several at once. To write a word for another day, tap that day in the calendar, then Add word. What you delete waits in Deleted words for 30 days.');
   h('Keep a copy');
   p(SaveCode.inside('wordkeeper') ? 'WordKeeper saves itself in the CIM App after every change. You don’t need to tap anything.' : 'Open WordKeeper in the CIM App and it saves itself after every change.');
-  p(SaveCode.inside('wordkeeper') ? 'Your notes are in the app, on this phone only. In case you ever lose or change your phone, tap Save progress there and keep the code it copies. It holds your notes, so share it only with someone who may read them.' : 'To bring the notes from here into that app, tap Save my progress, then tap Restore progress in the app. What you copy holds your notes, so share it only with someone who may read them.');
-  if (apple() && !navigator.standalone) p('Safari can clear a website’s notes after about a week without a visit, so tap Save my progress often and keep what it copies.');
+  p(SaveCode.inside('wordkeeper') ? 'Your words are in the app, on this phone only. In case you ever lose or change your phone, tap Save progress there and keep the code it copies. It holds your words, so share it only with someone who may read them.' : 'To bring the words from here into that app, tap Save my progress, then tap Restore progress in the app. What you copy holds your words, so share it only with someone who may read them.');
+  if (apple() && !navigator.standalone) p('Safari can clear a website’s words after about a week without a visit, so tap Save my progress often and keep what it copies.');
   var box = el('textarea'); box.id = 'paste'; box.placeholder = 'If the button can’t paste by itself, paste your code here'; box.setAttribute('aria-label', 'Save code');
   var w = el('div', 'two');
   w.appendChild(btn('btn yellow', 'Save my progress', keepCode));
@@ -597,7 +888,7 @@ document.addEventListener('visibilitychange', function () { if (document.hidden)
 window.addEventListener('resize', function () { if (!$('layer').firstChild) draw(); });
 window.addEventListener('storage', function (e) { if ($('layer').firstChild) return; if (e.key === KEY) S = load(); if (e.key === KEY || e.key === PUT) draw(); });
 draw(); autosave();
-if (broken) toast('This browser is not saving notes. Turn off Private Browsing.');
+if (broken) toast('This browser is not saving words. Turn off Private Browsing.');
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});
 if ('serviceWorker' in navigator) {
   // a newer version just arrived: show it, or wait until the open note or menu is closed
