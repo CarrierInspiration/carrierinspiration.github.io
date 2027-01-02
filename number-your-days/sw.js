@@ -1,7 +1,7 @@
 // Opens from the phone's saved copy, then fetches a newer one for next time.
 // Raise the number in CACHE with every change, so phones notice it.
 // Other apps on this website keep their own caches, so only "number-your-days-" ones are touched.
-const CACHE = 'number-your-days-v2';
+const CACHE = 'number-your-days-v3';
 const FILES = ['./', 'app.css', 'app.js', 'savecode.js', 'fredoka.woff2', '../wordkeeper/hand.woff2', '../app/ministry-logo.png', '../app/number-your-days.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE)
