@@ -683,14 +683,13 @@ function folder(done) {
   function again() { folder(done); }
   bar(s, done ? 'Established words' : 'Unspoken words', btn('btn', 'Back', help));
   here = again; shelf = done ? 'done' : 'gone'; keys = function (e) { if (e.key === 'Escape') { if (picked) unpick(); else help(); } };
-  if (!l.length) { s.appendChild(el('div', 'empty', done ? 'No established words yet. Words you finish in Review, and words that arrive in Number Your Days, come here.' : 'There are no unspoken words. Words you delete come here for 30 days.')); return; }
+  if (!l.length) { s.appendChild(el('div', 'empty', done ? 'No established words yet. Words that are fulfilled, or became an action item, come here.' : 'There are no unspoken words. Words that did not get done and were deleted come here for 30 days.')); return; }
   function since(d) { return l.filter(function (n) { return ymd(new Date(n.cut)) >= d; }).length; }
   s.appendChild(el('p', 'tally', done ? 'Today ' + since(t) + '  ·  This week ' + since(monday) + '  ·  All ' + l.length : many(l.length) + ', each emptied by itself after 30 days'));
   s.appendChild(el('p', 'say', 'Tap a word to open it. Hold one down to choose several.'));
   var row = el('div', 'two');
   row.appendChild(btn('btn red', done ? 'Clear established words' : 'Delete all', function () {
-    if (done) { sure('All ' + many(l.length) + ' here will move to Unspoken words, where you can restore them for 30 days.' + waits(l), 'Yes, clear them', function () { shelve(ids(l), again); }); return; }
-    sure('All ' + many(l.length) + ' in this folder will be gone for good.', 'Yes, delete all', function () { wipe(ids(l), again); });
+    sure('All ' + many(l.length) + ' in this folder will be gone for good.' + (done ? waits(l) : ''), done ? 'Yes, clear them' : 'Yes, delete all', function () { wipe(ids(l), again); });
   }));
   s.appendChild(row);
   var w = el('div', 'list'), got = arrived();
@@ -725,19 +724,16 @@ function bring(list, go) { // back to its day. A word that had arrived gets a ne
   });
   go(); toast(many(list.length) + (list.length === 1 ? ' is' : ' are') + ' back');
 }
-function discard(list, go) { // from Established to Unspoken, and from Unspoken for good
-  var l = S.gone.filter(function (n) { return list.indexOf(n.id) >= 0; }), done = l.length && l[0].done, w = done ? waits(l) : '';
-  if (!done) sure(many(l.length) + ' will be gone for good.', 'Yes, delete', function () { wipe(list, go); });
-  else if (w) sure(many(l.length) + ' will move to Unspoken words.' + w, 'Yes, delete', function () { shelve(list, go); });
-  else shelve(list, go);
+// Deleting in a folder is for good. A fulfilled word never goes to Unspoken words, since those did not get done.
+function discard(list, go) {
+  var l = S.gone.filter(function (n) { return list.indexOf(n.id) >= 0; });
+  sure(many(l.length) + ' will be gone for good.' + waits(l), 'Yes, delete', function () { wipe(list, go); });
 }
-function shelve(list, go) {
-  var was = [];
-  list.forEach(function (id) { var g = find(id, S.gone); if (!g) return; was.push([id, g.cut]); delete g.done; g.cut = Date.now(); });
-  save(); go();
-  toast(many(list.length) + ' moved to Unspoken words', function () { was.forEach(function (x) { var g = find(x[0], S.gone); if (g) { g.done = 1; g.cut = x[1]; } }); save(); go(); });
+function wipe(list, go) {
+  var was = S.gone.filter(function (n) { return list.indexOf(n.id) >= 0; });
+  S.gone = S.gone.filter(function (n) { return list.indexOf(n.id) < 0; }); save(); go();
+  toast(many(list.length) + ' deleted for good', function () { was.forEach(function (n) { if (!find(n.id) && !find(n.id, S.gone)) S.gone.push(n); }); save(); go(); });
 }
-function wipe(list, go) { S.gone = S.gone.filter(function (n) { return list.indexOf(n.id) < 0; }); save(); go(); toast(many(list.length) + ' deleted for good'); }
 function clearAll() {
   var l = ids(S.notes);
   if (!l.length) { toast('There are no words to clear.'); return; }
@@ -941,8 +937,8 @@ function help() {
   h('Move and delete');
   p('Tap a word to establish, move or delete it. Hold a word down to choose several at once. To write a word for another day, tap that day in the calendar, then Add word. There, swipe left for the next day, or right for the day before.');
   h('Two folders');
-  p('Established words holds what you finished: words you swiped right in Review, words where you tapped Establish, and words that arrived in Number Your Days. They stay until you clear them.');
-  p('Unspoken words holds what you deleted, for 30 days. In both, tap a word to open it, or hold one down to choose several, then restore or delete them.');
+  p('Established words are fulfilled: they happened, or became an action item. They are words you swiped right in Review, words where you tapped Establish, and words that arrived in Number Your Days. They stay until you clear them.');
+  p('Unspoken words did not get done and were deleted. They stay for 30 days. In both, tap a word to open it, or hold one down to choose several, then restore or delete them.');
   h('Keep a copy');
   p(SaveCode.inside('wordkeeper') ? 'WordKeeper saves itself in the CIM App after every change. You don’t need to tap anything.' : 'Open WordKeeper in the CIM App and it saves itself after every change.');
   p(SaveCode.inside('wordkeeper') ? 'Your words are in the app, on this phone only. In case you ever lose or change your phone, tap Save progress there and keep the code it copies. It holds your words, so share it only with someone who may read them.' : 'To bring the words from here into that app, tap Save my progress, then tap Restore progress in the app. What you copy holds your words, so share it only with someone who may read them.');
