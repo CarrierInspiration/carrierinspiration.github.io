@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><style id="tap">*{touch-action:manipulation}</style>
+<title>Count the Cost</title>
+<meta name="description" content="Plan your money, and see where it really went.">
+<meta name="author" content="Carrier Inspiration Ministries">
+<meta name="theme-color" content="#fff6d9">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Carrier Inspiration">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="icon" type="image/png" href="../app/count-the-cost.png">
+<link rel="apple-touch-icon" href="../app/apple-touch-icon.png">
+<!-- Added to a phone, every page gives the CIM App. -->
+<link rel="manifest" href="../app/manifest.webmanifest">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+
+<div class="app-shell" id="appShell">
+  <!-- Demo banner -->
+  <div class="demo-strip hidden" id="demoStrip">
+    <span>These are example numbers</span>
+    <button class="btn btn-sm btn-green" id="btnStartOwn" type="button">Start my own</button>
+  </div>
+
+  <!-- TOP HALF: WHAT REALLY HAPPENED -->
+  <section class="half" id="topHalf" aria-label="Transactions">
+    <div class="brand-row">
+      <div style="display:flex; align-items:baseline; min-width:0;">
+        <h1 class="app-name">Count the Cost</h1>
+      </div>
+      <div class="brand-right">
+        <span class="save-pill" id="savePill">Saved</span>
+        <span class="today-text" id="todayText"></span>
+      </div>
+    </div>
+
+    <div class="ctrl-row">
+      <button class="btn btn-arrow" id="txPrev" type="button" aria-label="Previous period">&lt;</button>
+      <div class="segmented" id="txViewSeg" role="tablist" aria-label="Transaction view">
+        <button data-v="day" type="button">Daily</button>
+        <button data-v="week" type="button">Weekly</button>
+        <button data-v="half" type="button">Bi-weekly</button>
+        <button data-v="month" type="button">Monthly</button>
+      </div>
+      <button class="btn btn-arrow" id="txNext" type="button" aria-label="Next period">&gt;</button>
+    </div>
+
+    <button class="date-line-btn" id="txDateLine" type="button" title="Go back to today"></button>
+
+    <div class="totals-strip tabular" id="txTotals"></div>
+
+    <div class="list-tools">
+      <button class="btn btn-sm" id="btnSortFilter" type="button" style="min-height:34px; padding:4px 10px; font-size:12px;">Sort and filter</button>
+      <button class="filter-chip hidden" id="filterChip" type="button"></button>
+    </div>
+
+    <div class="scroll-list" id="txList"></div>
+
+    <div class="select-bar hidden" id="selectBar">
+      <span id="selectCount">0 chosen</span>
+      <div class="select-bar-btns">
+        <button class="btn btn-sm btn-yellow" id="selItemBtn" type="button">Budget item</button>
+        <button class="btn btn-sm btn-pink" id="selDelBtn" type="button">Delete</button>
+        <button class="btn btn-sm" id="selDoneBtn" type="button">Done</button>
+      </div>
+    </div>
+
+    <div class="top-actions" id="topActions">
+      <button class="btn btn-yellow" id="btnAddTx" type="button">Add transaction</button>
+      <button class="btn btn-green" id="btnCompare" type="button">Compare</button>
+    </div>
+  </section>
+
+  <!-- DRAGGABLE 5-DOT DIVIDER -->
+  <div class="split-handle" id="splitHandle" role="separator" aria-orientation="horizontal" aria-label="Drag to resize halves">
+    <span class="split-dot"></span>
+    <span class="split-dot"></span>
+    <span class="split-dot"></span>
+    <span class="split-dot"></span>
+    <span class="split-dot"></span>
+  </div>
+
+  <!-- BOTTOM HALF: THE PLAN -->
+  <section class="half" id="bottomHalf" aria-label="Budget plan">
+    <div class="budget-head">
+      <button class="btn btn-arrow" id="planPrev" type="button" aria-label="Previous month">&lt;</button>
+      <div class="segmented" id="planViewSeg" role="tablist" aria-label="Plan view">
+        <button data-v="budget" type="button">Budget</button>
+        <button data-v="averages" type="button">Averages</button>
+      </div>
+      <button class="btn btn-arrow" id="planNext" type="button" aria-label="Next month">&gt;</button>
+    </div>
+
+    <button class="date-line-btn" id="planDateLine" type="button" title="Go back to this month"></button>
+    <div class="left-status tabular" id="leftStatus"></div>
+    <div class="budget-subtotals tabular" id="budgetSubtotals"></div>
+
+    <div class="sheet-chips" id="sheetChips"></div>
+
+    <div class="scroll-list" id="planList"></div>
+
+    <footer class="footer-links" id="footerLinks"></footer>
+  </section>
+</div>
+
+<!-- COMPARE FULL SCREEN -->
+<div class="full-page hidden" id="comparePage" role="dialog" aria-modal="true" aria-label="Compare">
+  <div class="page-head">
+    <button class="btn btn-sm" id="cmpBack" type="button">Back</button>
+    <span class="page-title">Compare</span>
+    <span style="width:60px;"></span>
+  </div>
+  <div class="ctrl-row" style="padding-top:8px;">
+    <div class="segmented" id="cmpViewSeg" style="margin:0; width:100%;">
+      <button data-v="day" type="button">Daily</button>
+      <button data-v="week" type="button">Weekly</button>
+      <button data-v="half" type="button">Bi-weekly</button>
+      <button data-v="month" type="button">Monthly</button>
+      <button data-v="bird" type="button">Bird's-eye</button>
+    </div>
+  </div>
+  <div class="ctrl-row" id="cmpNavRow">
+    <button class="btn btn-arrow" id="cmpPrev" type="button" aria-label="Previous">&lt;</button>
+    <button class="date-line-btn" id="cmpDateLine" type="button" style="flex:1;"></button>
+    <button class="btn btn-arrow" id="cmpNext" type="button" aria-label="Next">&gt;</button>
+  </div>
+  <div class="page-body" id="cmpBody"></div>
+</div>
+
+<!-- MENU FULL SCREEN -->
+<div class="full-page hidden" id="menuPage" role="dialog" aria-modal="true" aria-label="Menu">
+  <div class="page-head">
+    <button class="btn btn-sm" id="menuBack" type="button">Back</button>
+    <span class="page-title">Menu</span>
+    <span style="width:60px;"></span>
+  </div>
+  <div class="page-body" id="menuBody"></div>
+</div>
+
+<!-- TOAST -->
+<div class="toast hidden" id="toast">
+  <span id="toastText"></span>
+  <button id="toastBtn" class="hidden" type="button"></button>
+</div>
+
+<script src="core.js"></script>
+<script src="icons.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

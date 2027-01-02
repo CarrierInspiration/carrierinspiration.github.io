@@ -683,10 +683,10 @@ function dayScreen(d, from) { // from: 1 when it comes in from the right, -1 fro
   here = again; keys = function (e) { if (e.key === 'Escape') close(); else if (e.key === 'ArrowLeft') turn(-1); else if (e.key === 'ArrowRight') turn(1); };
 }
 
-// ---- the folders: fulfilled words, words that arrived in Number Your Days, and deleted words, which did not get done
+// ---- the folders: fulfilled words, words that arrived in the other apps, and deleted words, which did not get done
 var FOLDERS = {
   done: { name: 'Established words', color: 'green', clear: 'Clear established words', none: 'No established words yet. Words that are fulfilled, or became an action item, come here.' },
-  over: { name: 'Transferred words', color: 'yellow', clear: 'Clear transferred words', none: 'No transferred words yet. Words that arrive in Number Your Days come here.' },
+  over: { name: 'Transferred words', color: 'yellow', clear: 'Clear transferred words', none: 'No transferred words yet. Words that arrive in Number Your Days or Count the Cost come here.' },
   gone: { name: 'Unspoken words', color: 'blue', clear: 'Delete all', none: 'There are no unspoken words. Words that did not get done and were deleted come here for 30 days.' }
 };
 function where(n) { return !n.done ? 'gone' : n.over ? 'over' : 'done'; }
@@ -728,7 +728,7 @@ function folder(key) {
   here = again; shelf = key; keys = function (e) { if (e.key === 'Escape') { if (picked) unpick(); else help(); } };
   if (key === 'done') s.appendChild(score());
   if (!l.length) { s.appendChild(el('div', 'empty', F.none)); return; }
-  if (key === 'over') s.appendChild(el('p', 'tally', many(l.length) + ' in your schedule. Once one is completed, move it to Established words.'));
+  if (key === 'over') s.appendChild(el('p', 'tally', many(l.length) + ' in your schedule or budget. Once one is completed, move it to Established words.'));
   if (!done) s.appendChild(el('p', 'tally', many(l.length) + ', each emptied by itself after 30 days'));
   s.appendChild(el('p', 'say', 'Tap a word to open it. Hold one down to choose several.'));
   var row = el('div', 'two');
@@ -744,7 +744,7 @@ function about(n, got) {
   if (!n.done) { var d = Math.max(1, Math.ceil((n.cut + KEEP - Date.now()) / 864e5)); return d + (d === 1 ? ' day left' : ' days left'); }
   var p = pending(n, got), say = [short(ymd(new Date(n.cut)))];
   if (n.kind) say.push(p.indexOf(TYPE[n.kind]) < 0 ? 'in Number Your Days' : 'ready for Number Your Days');
-  if (n.tx) say.push('ready for Count the Cost');
+  if (n.tx) say.push(p.indexOf('transaction') < 0 ? 'in Count the Cost' : 'ready for Count the Cost');
   return say.join(', ');
 }
 function waits(l) { // a warning when a word would leave before its app has it
@@ -768,7 +768,7 @@ function bring(list, go) { // back to its day. A word that had arrived gets a ne
   var got = arrived();
   list.forEach(function (id) {
     var g = find(id, S.gone); if (!g) return;
-    if (g.kind && pending(g, got).indexOf(TYPE[g.kind]) < 0) g.id = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+    if (pending(g, got).length < (g.kind ? 1 : 0) + (g.tx ? 1 : 0)) g.id = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
     restore([g.id]);
   });
   go(); toast(many(list.length) + (list.length === 1 ? ' is' : ' are') + ' back');
@@ -799,18 +799,21 @@ function clearAll() {
 // ---- transfer: the marked words as one code for Count the Cost and Number Your Days.
 // The format is described in the project's save-codes/transfer-code.md. Give an app its address here once it can
 // read the code; it is opened with #establish, and until then its link says that it is coming.
-var TO = { cost: { name: 'Count the Cost', url: '' }, days: { name: 'Number Your Days', url: '../number-your-days/' } };
+var TO = { cost: { name: 'Count the Cost', url: '../count-the-cost/' }, days: { name: 'Number Your Days', url: '../number-your-days/' } };
 function amount(text) { // only when the word holds one plain number, such as 500, K500 or 1,250.50
   var m = text.replace(/(\d),(?=\d{3}(?!\d))/g, '$1').match(/\d+(?:[.:\/-]\d+)*(?:[a-z]+)?/gi) || [];
   return m.length === 1 && /^\d+(\.\d+)?$/.test(m[0]) ? parseFloat(m[0]) : null;
 }
-// Number Your Days shares this storage and lists what it established as "event:<word id>". That is the only proof that a
-// word arrived: a copied code may never be pasted, so copying alone moves nothing. Count the Cost has no such list yet.
-var TYPE = { event: 'event', todo: 'todo', log: 'timelog' }, DAYS = 'number_your_days_v4';
-function arrived() { try { var t = JSON.parse(localStorage.getItem(DAYS)).taken; return Array.isArray(t) ? t : []; } catch (e) { return []; } }
+// Number Your Days and Count the Cost share this storage and list what they established as "event:<word id>" or
+// "transaction:<word id>". That is the only proof that a word arrived: a copied code may never be pasted, so copying alone
+// moves nothing. A word with two marks has arrived when both apps have it.
+var TYPE = { event: 'event', todo: 'todo', log: 'timelog' }, DAYS = 'number_your_days_v4', COST = 'count_the_cost_v1';
+function arrived() {
+  return [DAYS, COST].reduce(function (all, k) { try { var t = JSON.parse(localStorage.getItem(k)).taken; return Array.isArray(t) ? all.concat(t) : all; } catch (e) { return all; } }, []);
+}
 function pending(n, got) { // what of a word has not reached its app
   var p = [];
-  if (n.tx) p.push('transaction');
+  if (n.tx && got.indexOf('transaction:' + n.id) < 0) p.push('transaction');
   if (n.kind && got.indexOf(TYPE[n.kind] + ':' + n.id) < 0) p.push(TYPE[n.kind]);
   return p;
 }
@@ -818,18 +821,19 @@ function marked() { // also established words, until their app has them
   var got = arrived();
   return S.notes.concat(S.gone.filter(function (n) { return n.done; })).filter(function (n) { return pending(n, got).length; }).sort(order);
 }
-function arrivals() { // words that reached Number Your Days leave their day for Transferred words
-  var got = arrived(), l = ids(S.notes.filter(function (n) { return n.kind && pending(n, got).indexOf(TYPE[n.kind]) < 0; }));
+function arrivals() { // words that reached their app leave their day for Transferred words
+  var got = arrived(), w = S.notes.filter(function (n) { return (n.kind || n.tx) && !pending(n, got).length; }), l = ids(w);
   if (!l.length) return false;
+  var to = [['kind', 'Number Your Days'], ['tx', 'Count the Cost']].filter(function (x) { return w.some(function (n) { return n[x[0]]; }); }).map(function (x) { return x[1]; }).join(' and ');
   remove(l, true, true);
-  toast(many(l.length) + ' arrived in Number Your Days. Find ' + (l.length === 1 ? 'it' : 'them') + ' in the Menu, under Transferred words.');
+  toast(many(l.length) + ' arrived in ' + to + '. Find ' + (l.length === 1 ? 'it' : 'them') + ' in the Menu, under Transferred words.');
   return true;
 }
 if (!S.sorted) { // for a short time arrived words went to Established words: sort those once
   S.gone.forEach(function (n) { if (n.done && n.kind && pending(n, arrived()).indexOf(TYPE[n.kind]) < 0) n.over = 1; });
   S.sorted = 1; if (S.gone.length) save();
 }
-function landed() { // coming back from Number Your Days, also onto a review that is still open
+function landed() { // coming back from the other apps, also onto a review that is still open
   var l = $('layer');
   if ((!l.firstChild || l.querySelector('.reviewing')) && arrivals()) close();
 }
@@ -838,7 +842,7 @@ function parcel(list) {
   list.forEach(function (n) {
     var p = pending(n, got);
     function add(type, more) { var x = { id: n.id, type: type, text: n.text, date: n.on, time: n.time || null }; Object.keys(more || {}).forEach(function (k) { x[k] = more[k]; }); items.push(x); }
-    if (n.tx) add('transaction', { sign: n.tx, amount: amount(n.text) });
+    if (p.indexOf('transaction') >= 0) add('transaction', { sign: n.tx, amount: amount(n.text) });
     if (n.kind && p.indexOf(TYPE[n.kind]) >= 0) add(TYPE[n.kind]);
   });
   return { transfer: 1, from: 'wordkeeper', at: new Date().toISOString(), items: items };
@@ -865,7 +869,7 @@ function transfer(s) { // the button, and under it the two links once the code i
       var by = {}, say = [];
       p.items.forEach(function (x) { by[x.type] = (by[x.type] || 0) + 1; });
       [['transaction', 'transaction'], ['event', 'event'], ['todo', 'to-do'], ['timelog', 'time log']].forEach(function (x) { if (by[x[0]]) say.push(by[x[0]] + ' ' + x[1] + (by[x[0]] > 1 ? 's' : '')); });
-      links('Code copied: ' + say.join(', ') + '.' + (p.items.length > (by.transaction || 0) ? ' Words that arrive in Number Your Days move to Transferred words.' : '') + (by.transaction ? ' Transactions stay ready until Count the Cost opens.' : ''));
+      links('Code copied: ' + say.join(', ') + '.' + ' Words that arrive there move to Transferred words.');
     }, function () {
       var t = el('textarea'); t.value = code; t.readOnly = true; t.setAttribute('aria-label', 'Transfer code'); out.appendChild(t);
       links('Hold the text in the box and tap Copy.'); t.focus(); t.setSelectionRange(0, code.length);
@@ -1000,7 +1004,7 @@ function help() {
   p('Tap a word to establish, move or delete it. Hold a word down to choose several at once. To write a word for another day, tap that day in the calendar, then Add word. There, swipe left for the next day, or right for the day before.');
   h('Three folders');
   p('Established words are fulfilled: they happened, or became an action item. They are words you swiped right in Review and words where you tapped Establish. The tally counts every one, also after you clear the folder.');
-  p('Transferred words are in Number Your Days, and not completed yet. Once one is, move it to Established words.');
+  p('Transferred words are in Number Your Days or Count the Cost, and not completed yet. Once one is, move it to Established words.');
   p('Unspoken words did not get done and were deleted. They stay for 30 days. In each folder, tap a word to open it, or hold one down to choose several. Then move them to another folder, restore them to their day, or delete them.');
   h('Keep a copy');
   p(SaveCode.inside('wordkeeper') ? 'WordKeeper saves itself in the CIM App after every change. You don’t need to tap anything.' : 'Open WordKeeper in the CIM App and it saves itself after every change.');
@@ -1040,7 +1044,7 @@ function wake() { // a new day may have started while the app was in the backgro
 }
 document.addEventListener('visibilitychange', function () { if (document.hidden) autosave(); else { wake(); landed(); } }); window.addEventListener('pageshow', function (e) { if (e.persisted) landed(); }); window.addEventListener('pagehide', autosave); window.addEventListener('focus', wake); setInterval(wake, 30000);
 window.addEventListener('resize', function () { if (!$('layer').firstChild) draw(); });
-window.addEventListener('storage', function (e) { if (e.key === DAYS) landed(); if ($('layer').firstChild) return; if (e.key === KEY) S = load(); if (e.key === KEY || e.key === PUT) draw(); });
+window.addEventListener('storage', function (e) { if (e.key === DAYS || e.key === COST) landed(); if ($('layer').firstChild) return; if (e.key === KEY) S = load(); if (e.key === KEY || e.key === PUT) draw(); });
 draw(); autosave();
 if (broken) toast('This browser is not saving words. Turn off Private Browsing.');
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});

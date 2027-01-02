@@ -44,6 +44,24 @@ var APPS = {
       o.planView = o.planView || d.planView; o.splitRatio = o.splitRatio || d.splitRatio;
     },
     count: function (d) { return (d.logBlocks || []).concat(d.planBlocks || [], d.todos || []).filter(function (b) { return !b.sample; }).length; } },
+  // the same as wrap, join and count in count-the-cost/core.js, so change both together
+  'count-the-cost': { name: 'Count the Cost', url: '../count-the-cost/', key: 'count_the_cost_v1', shown: true, line: 'Plan your money', unit: 'line',
+    wrap: function (o) { if (o.ui && o.ui.demo) return { cost: 1 }; return { cost: 1, currency: o.currency, split: o.split, cats: o.cats, items: o.items, months: o.months, tx: o.tx, taken: o.taken, worth: o.worth }; },
+    join: function (o, d) {
+      var me = this, id = function (x) { return String(x.id); }, sum = function (a) { return (a || []).reduce(function (x, y) { return x + y; }, 0); };
+      function spread(a, n) { var out = [], i, j, k; if (a.length >= n) { k = a.length / n; for (i = 0; i < n; i++) out.push(sum(a.slice(i * k, (i + 1) * k))); return out; } k = n / a.length; a.forEach(function (v) { var part = Math.floor(v / k); for (j = 0; j < k; j++) out.push(j < k - 1 ? part : v - part * (k - 1)); }); return out; }
+      if (o.ui && o.ui.demo) Object.keys(o).forEach(function (k) { delete o[k]; }); // real progress takes the place of the example numbers
+      o.cost = 1; if (!me.count(o)) { o.currency = d.currency; o.split = d.split; }
+      ['cats', 'items'].forEach(function (k) { var there = {}; (d[k] || []).forEach(function (x) { there[x.id] = x; }); o[k] = union((o[k] || []).map(function (x) { var t = there[x.id]; return x.sample && t && !t.sample ? t : x; }), d[k], id); });
+      o.months = o.months || {}; Object.keys(d.months || {}).forEach(function (m) {
+        var h = o.months[m], t = d.months[m];
+        if (!h || !Object.keys(h.plan).some(function (i) { return sum(h.plan[i]); })) { o.months[m] = t; return; }
+        Object.keys(t.plan).forEach(function (i) { if (!sum(h.plan[i])) h.plan[i] = spread(t.plan[i], h.split); });
+      });
+      o.tx = union(o.tx, d.tx, id); var live = {}; o.tx.forEach(function (x) { live[x.id] = 1; }); o.gone = (o.gone || []).filter(function (x) { return !live[x.id]; });
+      o.taken = union(o.taken, d.taken, String); o.worth = o.worth || {}; Object.keys(d.worth || {}).forEach(function (m) { if (!o.worth[m]) o.worth[m] = d.worth[m]; });
+    },
+    count: function (d) { var n = (d.tx || []).length + Object.keys(d.worth || {}).length; Object.keys(d.months || {}).forEach(function (m) { var p = d.months[m].plan; Object.keys(p).forEach(function (i) { if (p[i].some(function (v) { return v; })) n++; }); }); return n; } },
   quest: { name: 'Website Quest', url: '../quest/', key: 'website-quest-v1', shown: false, line: 'Build the ministry website', unit: 'answer',
     wrap: function (o) { return o; },
     join: function (o, d) {
@@ -60,7 +78,7 @@ var APPS = {
 // In a topic, a text is an app in APPS; a pair is one that isn't open yet: add it to APPS and put its id here when it opens. A third text is a page to open.
 var TOPICS = [
   ['Education', ['spelldaspeech', ['Living Words', 'Learn to write by hand']], '../education/#map', 'See the map'],
-  ['Zambian Disciple Movement', ['wordkeeper', 'number-your-days', ['Count the Cost', 'Plan your money']], '../disciple-movement/', 'See the map'],
+  ['Zambian Disciple Movement', ['wordkeeper', 'number-your-days', 'count-the-cost'], '../disciple-movement/', 'See the map'],
   ['Project PNEUMA', [['Vessel', 'Where donors and ministry workers meet']], '../project-pneuma/', 'See the page', 'A plan to stand behind those who serve'],
   ['Clayworks', [['Clay course', 'Learn to work with clay', '../clayworks/learn/']], '../clayworks/', 'See the page'],
   ['Digital Business Setup', [], '../business/', 'See the page', 'Put a small business online'],
@@ -280,7 +298,7 @@ function saving() {
     ol(d, ['Open Notes, or a message to yourself.', 'Hold your finger on the page and tap Paste.']);
     p(d, 'If you ever lose this app or change your phone, copy it from there and tap Restore progress.');
     p(d, 'On this phone, your apps save themselves after every change.');
-    var own = [['wordkeeper', 'your WordKeeper words'], ['number-your-days', 'your days']].filter(function (x) { return (S.apps[x[0]] || []).length; }).map(function (x) { return x[1]; });
+    var own = [['wordkeeper', 'your WordKeeper words'], ['number-your-days', 'your days'], ['count-the-cost', 'your budget']].filter(function (x) { return (S.apps[x[0]] || []).length; }).map(function (x) { return x[1]; });
     if (own.length) p(d, 'The code holds ' + and(own) + ', so share it only with people who may read them.');
     end(d, 'Done');
     if (navigator.share) d.insertBefore(btn('btn wide', 'Send it to Notes or a message', function () { navigator.share({ text: text }).catch(function () {}); }), d.lastChild);
