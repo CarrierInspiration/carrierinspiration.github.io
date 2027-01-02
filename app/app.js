@@ -63,7 +63,7 @@ var TOPICS = [
   ['Zambian Disciple Movement', ['wordkeeper', 'number-your-days', ['Count the Cost', 'Plan your money']], '../disciple-movement/', 'See the map'],
   ['Project PNEUMA', [['Vessel', 'Where donors and ministry workers meet']], '../pneuma/', 'See the page', 'The coin earned by serving'],
   ['Clayworks', [['Clay course', 'Learn to work with clay', '../clayworks/learn/']], '../clayworks/', 'See the page'],
-  ['Digital Business Setup', [], '../#business', 'See the page', 'Put a small business online'],
+  ['Digital Business Setup', [], '../business/', 'See the page', 'Put a small business online'],
   ['Website', ['quest']] // see SHOW
 ];
 function app(id) { return APPS[id] || { name: id.charAt(0).toUpperCase() + id.slice(1), unit: 'item', count: function () { return -1; } }; }

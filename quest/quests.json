@@ -328,11 +328,11 @@
 "line": "A page on your website that lists the twelve services you offer small Zambian businesses.",
 "img": "biz.jpg",
 "who": "claude",
-"doing": true,
+"done": "2027-01-02",
 "links": [
 [
-"See it on your home page now",
-"../#business"
+"Open the page",
+"../business/"
 ]
 ],
 "about": {
@@ -558,8 +558,8 @@
 ],
 "links": [
 [
-"See this part of your website now",
-"../#business"
+"See the page it goes on",
+"../business/"
 ]
 ],
 "about": {
