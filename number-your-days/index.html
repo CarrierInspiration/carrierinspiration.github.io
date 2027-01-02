@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Number Your Days</title>
+<meta name="description" content="Plan your day in blocks of time, and write down how it really went.">
+<meta name="author" content="Carrier Inspiration Ministries">
+<meta name="theme-color" content="#fff6d9">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Carrier Inspiration">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="icon" type="image/png" href="../app/number-your-days.png">
+<link rel="apple-touch-icon" href="../app/apple-touch-icon.png">
+<!-- Added to a phone, every page gives the CIM App. -->
+<link rel="manifest" href="../app/manifest.webmanifest">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<!-- Main Two-Half Split Container -->
+<main class="split-container">
+  <!-- TOP HALF: Warm Buttercream Time Log (matches WordKeeper top half) -->
+  <section class="panel" id="logPanel" aria-label="Actual Time Log">
+    <div class="top-brand-bar">
+      <h1 class="app-title">Number Your Days</h1>
+      <span class="header-date" id="headerDateLabel">Loading...</span>
+    </div>
+
+    <div class="panel-header">
+      <div class="panel-title-wrap">
+        <span class="panel-title">Time Log</span>
+        <span class="live-clock" id="liveClock">00:00</span>
+        <span class="save-pill" id="saveStatus">Saved</span>
+      </div>
+      <div class="controls-row">
+        <button class="btn-wk btn-yellow" id="btnAddLog" type="button">+ Log note</button>
+      </div>
+    </div>
+
+    <div class="timeline-scroll" id="logScroll">
+      <div class="timeline-inner" id="logTimeline"></div>
+    </div>
+  </section>
+
+  <!-- Draggable Dotted Split Handle -->
+  <div class="split-handle" id="splitHandle" role="separator" aria-orientation="horizontal" aria-label="Drag to resize panels" title="Drag up or down to resize (double-click to reset 50/50)">
+    <span class="split-dot"></span>
+    <span class="split-dot"></span>
+    <span class="split-dot"></span>
+    <span class="split-dot"></span>
+    <span class="split-dot"></span>
+  </div>
+
+  <!-- BOTTOM HALF: Crisp White Time-Blocked Plan (matches WordKeeper bottom half) -->
+  <section class="panel" id="planPanel" aria-label="Time-Blocked Plan">
+    <div class="panel-header">
+      <button class="btn-wk btn-arrow" id="btnPrevDay" type="button" aria-label="Previous">‹</button>
+
+      <div class="segmented" role="tablist" aria-label="Schedule view">
+        <button id="viewDailyBtn" class="active" type="button">Daily</button>
+        <button id="viewWeeklyBtn" type="button">Weekly</button>
+      </div>
+
+      <button class="btn-wk btn-arrow" id="btnNextDay" type="button" aria-label="Next">›</button>
+
+      <button class="btn-wk btn-green" id="btnAddPlan" type="button">+ Block</button>
+    </div>
+
+    <div class="plan-month-row">
+      <svg class="crown-icon" viewBox="0 0 24 18" fill="none" aria-hidden="true">
+        <path d="M2 15L4 5l5 5 3-7 3 7 5-5 2 10H2z" fill="#f7aa4c" stroke="#222222" stroke-width="2" stroke-linejoin="round"/>
+      </svg>
+      <span id="planSubtitle">January 2027</span>
+    </div>
+
+    <div class="weekly-header" id="weeklyHeader" style="display: none;"></div>
+    <div class="timeline-scroll" id="planScroll">
+      <div class="timeline-inner" id="planTimeline"></div>
+    </div>
+
+    <footer class="bottom-links">
+      <button class="footer-link" id="btnToday" type="button">Jump to Today</button>
+      <button class="footer-link" id="btnAlerts" type="button">Enable Alerts</button>
+      <button class="footer-link" id="btnReset" type="button">Reset Data</button>
+        <button class="footer-link" id="btnKeep" type="button">Save my progress</button>
+    </footer>
+      <p class="by"><img src="../app/ministry-logo.png" width="240" height="320" alt="">Brought to you by Carrier Inspiration Ministries</p>
+  </section>
+</main>
+
+<!-- Add / Edit Block Modal -->
+<div class="modal-backdrop" id="modalBackdrop" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+  <div class="modal">
+    <h2 id="modalTitle">Edit Block</h2>
+    <form id="blockForm">
+      <div class="field">
+        <label for="inputTitle">Title</label>
+        <input id="inputTitle" type="text" placeholder="e.g., Morning routine, Deep work" required />
+      </div>
+
+      <div class="field">
+        <label for="inputDate">Date</label>
+        <input id="inputDate" type="date" required />
+      </div>
+
+      <div class="row-2">
+        <div class="field">
+          <label for="inputStart">Start (24h)</label>
+          <select id="inputStart"></select>
+        </div>
+        <div class="field">
+          <label for="inputEnd">End (24h)</label>
+          <select id="inputEnd"></select>
+        </div>
+      </div>
+
+      <!-- Repeat / Recurrence Controls (Planned Blocks) -->
+      <div class="field" id="repeatSection">
+        <label for="inputRepeat">Repeat (habits &amp; routines)</label>
+        <select id="inputRepeat">
+          <option value="none">Does not repeat</option>
+          <option value="daily">Daily</option>
+          <option value="every_2_days">Every 2 days</option>
+          <option value="every_3_days">Every 3 days</option>
+          <option value="every_n_days">Every N days (custom)</option>
+          <option value="weekly">Weekly</option>
+          <option value="monthly_date">Monthly (same date)</option>
+          <option value="monthly_nth">Monthly (Nth weekday, e.g., 3rd Thursday)</option>
+        </select>
+
+        <div class="sub-box" id="customIntervalBox" style="display:none;">
+          <label for="inputIntervalDays">Repeat every how many days?</label>
+          <input id="inputIntervalDays" type="number" min="1" max="365" value="4" />
+        </div>
+
+        <div class="sub-box" id="monthlyNthBox" style="display:none;">
+          <div class="row-2">
+            <div>
+              <label for="inputNth">Occurrence</label>
+              <select id="inputNth">
+                <option value="1">1st</option>
+                <option value="2">2nd</option>
+                <option value="3">3rd</option>
+                <option value="4">4th</option>
+                <option value="5">Last</option>
+              </select>
+            </div>
+            <div>
+              <label for="inputWeekday">Weekday</label>
+              <select id="inputWeekday">
+                <option value="0">Sunday</option>
+                <option value="1">Monday</option>
+                <option value="2">Tuesday</option>
+                <option value="3">Wednesday</option>
+                <option value="4">Thursday</option>
+                <option value="5">Friday</option>
+                <option value="6">Saturday</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Multiple Alarms Section (Planned Blocks) -->
+      <div class="field" id="alarmsSection">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <label style="margin:0;">Alarms / Notifications</label>
+          <button type="button" class="btn-wk btn-yellow" id="btnAddAlarm" style="padding:2px 9px; font-size:11.5px; border-radius:9px;">+ Alarm</button>
+        </div>
+        <div class="alarm-list" id="alarmList"></div>
+      </div>
+
+      <div class="field">
+        <label>Card Color</label>
+        <div class="color-picker" id="colorPicker"></div>
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" class="btn-wk btn-pink" id="btnDelete">Delete</button>
+        <div style="display:flex; margin-left:auto;">
+          <button type="button" class="btn-wk" id="btnCancel" style="margin-right:8px;">Cancel</button>
+          <button type="submit" class="btn-wk btn-green">Save</button>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Reset Confirmation Modal -->
+<div class="modal-backdrop" id="resetBackdrop" role="dialog" aria-modal="true" aria-labelledby="resetTitle">
+  <div class="modal">
+    <h2 id="resetTitle">Reset sample data?</h2>
+    <p style="font-size:13px; color:var(--muted); margin-bottom:14px; line-height:1.45;">
+      This will restore the starter schedule, routines, and alarms aligned to today's date.
+    </p>
+    <div class="modal-actions" style="justify-content:flex-end;">
+      <button type="button" class="btn-wk" id="btnResetCancel">Cancel</button>
+      <button type="button" class="btn-wk btn-orange" id="btnResetConfirm">Reset</button>
+    </div>
+  </div>
+</div>
+
+<!-- Shown only when the phone won't copy the save code by itself -->
+<div class="modal-backdrop" id="codeBackdrop" role="dialog" aria-modal="true" aria-labelledby="codeTitle">
+  <div class="modal">
+    <h2 id="codeTitle">Copy this</h2>
+    <p>Hold the text, tap Select All, then Copy. Then open the CIM App and tap Restore progress.</p>
+    <textarea class="code-box" id="codeBox" readonly aria-label="Your save code"></textarea>
+    <div class="modal-actions"><button type="button" class="btn-wk btn-green" id="btnCodeDone" style="margin-left:auto;">Done</button></div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status"></div>
+
+<noscript>Number Your Days needs JavaScript turned on.</noscript>
+<script src="savecode.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

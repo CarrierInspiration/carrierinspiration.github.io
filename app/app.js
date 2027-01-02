@@ -9,6 +9,14 @@ var many = function (n, one) { return n + ' ' + one + (n === 1 ? '' : 's'); };
 // wrap: from that storage to a code's data. count: how much is in a save, 0 for nothing.
 // join: adds what data d has to storage o and takes nothing away; the same rules as the app's own Restore my progress.
 function union(a, b, key) { var have = {}; a = (a || []).slice(); a.forEach(function (x) { have[key(x)] = 1; }); (b || []).forEach(function (x) { if (!have[key(x)]) { have[key(x)] = 1; a.push(x); } }); return a; }
+// Number Your Days' blocks, the same rule as joinBlocks in its app.js: a starter block nobody changed (sample) stays only if both sides have it.
+function blocks(here, there) {
+  there = there || []; if (!here) return there;
+  var mine = function (b) { return !b.sample; }, id = function (b) { return String(b.id); }, have = {}, both = {};
+  var real = union(here.filter(mine), there.filter(mine), id);
+  real.forEach(function (b) { have[b.id] = 1; }); there.forEach(function (b) { if (b.sample) both[b.id] = 1; });
+  return real.concat(here.filter(function (b) { return b.sample && both[b.id] && !have[b.id]; }));
+}
 var APPS = {
   spelldaspeech: { name: 'SpelldaSpeech', url: '../spelldaspeech/', key: 'spelldaspeech.progress.v1', shown: true, line: 'It all starts with one word, the Word of God', unit: 'word',
     wrap: function (o) { return { known: o.known || [], own: o.own || [] }; },
@@ -21,6 +29,13 @@ var APPS = {
       Object.keys(d.made || {}).forEach(function (k) { o.made[k] = Math.max(o.made[k] || 0, d.made[k]); });
     },
     count: function (d) { return (d.notes || []).length; } },
+  'number-your-days': { name: 'Number Your Days', url: '../number-your-days/', key: 'number_your_days_v4', shown: true, line: 'Plan your day', unit: 'block',
+    wrap: function (o) { return { days: 1, logBlocks: o.logBlocks || [], planBlocks: o.planBlocks || [], planView: o.planView, splitRatio: o.splitRatio }; },
+    join: function (o, d) {
+      o.logBlocks = blocks(o.logBlocks, d.logBlocks); o.planBlocks = blocks(o.planBlocks, d.planBlocks);
+      o.planView = o.planView || d.planView; o.splitRatio = o.splitRatio || d.splitRatio;
+    },
+    count: function (d) { return (d.logBlocks || []).concat(d.planBlocks || []).filter(function (b) { return !b.sample; }).length; } },
   quest: { name: 'Website Quest', url: '../quest/', key: 'website-quest-v1', shown: false, line: 'Build the ministry website', unit: 'answer',
     wrap: function (o) { return o; },
     join: function (o, d) {
@@ -37,7 +52,7 @@ var APPS = {
 // In a topic, a text is an app in APPS; a pair is one that isn't open yet: add it to APPS and put its id here when it opens. A third text is a page to open.
 var TOPICS = [
   ['Education', ['spelldaspeech', ['Living Words', 'Learn to write by hand']], '../education/#map', 'See the map'],
-  ['Zambian Disciple Movement', ['wordkeeper', ['Number Your Days', 'Plan your day'], ['Count the Cost', 'Plan your money']], '../disciple-movement/', 'See the map'],
+  ['Zambian Disciple Movement', ['wordkeeper', 'number-your-days', ['Count the Cost', 'Plan your money']], '../disciple-movement/', 'See the map'],
   ['Project PNEUMA', [['Vessel', 'Where donors and ministry workers meet']], '../pneuma/', 'See the page', 'The coin earned by serving'],
   ['Clayworks', [['Clay course', 'Learn to work with clay', '../clayworks/learn/']], '../clayworks/', 'See the page'],
   ['Digital Business Setup', [], '../#business', 'See the page', 'Put a small business online'],
@@ -257,7 +272,8 @@ function saving() {
     ol(d, ['Open Notes, or a message to yourself.', 'Hold your finger on the page and tap Paste.']);
     p(d, 'If you ever lose this app or change your phone, copy it from there and tap Restore progress.');
     p(d, 'On this phone, your apps save themselves after every change.');
-    if ((S.apps.wordkeeper || []).length) p(d, 'The code holds your WordKeeper notes, so share it only with people who may read them.');
+    var own = [['wordkeeper', 'your WordKeeper notes'], ['number-your-days', 'your days']].filter(function (x) { return (S.apps[x[0]] || []).length; }).map(function (x) { return x[1]; });
+    if (own.length) p(d, 'The code holds ' + and(own) + ', so share it only with people who may read them.');
     end(d, 'Done');
     if (navigator.share) d.insertBefore(btn('btn wide', 'Send it to Notes or a message', function () { navigator.share({ text: text }).catch(function () {}); }), d.lastChild);
   });
