@@ -666,24 +666,11 @@
 },
 {
 "id": "picture-village",
-"title": "Picture one village",
-"line": "Imagine one Zambian village where the Great Commission has been fulfilled. What do you see people doing there?",
+"title": "Goals question, set aside",
+"line": "The goals will be worked out another way, later.",
 "img": "village.svg",
 "who": "you",
-"done": "2027-01-02",
-"say": "Quest: Picture one village [picture-village]\n\nPicture one Zambian village where the Great Commission has been fulfilled. What do you see people doing there?\n\nIn that village, I see people ",
-"links": [
-[
-"Read Matthew 28",
-"https://biblehub.com/bsb/matthew/28.htm"
-]
-],
-"about": {
-"why": "Your answer helps set goals that measure what really matters. There’s no wrong answer.",
-"you": "Do this when you’re rested. Tap Answer Claude, paste the words, then talk out what you see.",
-"claude": "Claude turns your answer into things you could count, and checks them with you.",
-"end": "The first piece of clearer goals for the ministry."
-}
+"done": "2027-01-02"
 },
 {
 "id": "seal-course",
@@ -698,25 +685,6 @@
 ]
 ],
 "done": "2026-12-28"
-},
-{
-"id": "fresh-numbers",
-"title": "Update the goal numbers each month",
-"line": "The numbers on your Great Commission page would be checked every month and kept up to date.",
-"img": "calendar.svg",
-"who": "claude",
-"links": [
-[
-"See the numbers now",
-"../great-commission/#countries"
-]
-],
-"about": {
-"why": "You asked for the world numbers to be updated about once a month.",
-"you": "It’s best to do “Picture one village” first, because your answer may change which numbers you use.",
-"claude": "Claude sets up the monthly check and shows you how it works before it starts.",
-"end": "A goals page people can trust, without you having to remember it."
-}
 }
 ]
 }
