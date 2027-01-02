@@ -31,6 +31,7 @@ a.app:active{transform:translateY(1px)}
 .card.note{background:#DDE6CB;box-shadow:none}.card b{font-weight:600;font-size:20px;line-height:1.25;display:block}
 .card ol,.screen ol{padding-left:26px;margin:8px 0}li{margin:7px 0;overflow-wrap:break-word;word-break:break-word}
 .card p{margin-top:8px}
+#how{text-align:center}#how p{margin:2px 0 12px}#how video{display:block;width:230px;max-width:100%;height:auto;margin:0 auto;border-radius:16px;background:#fdf1dc}
 .card .guide{list-style:none;padding:0;margin:12px 0}.guide li{display:flex;align-items:center;margin:12px 0}
 .guide svg,.guide img{width:52px;height:52px;flex:none;margin-right:14px;border-radius:13px;background:#FCFCFC}
 .guide svg{padding:11px;fill:none;stroke:#A32A1E;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}

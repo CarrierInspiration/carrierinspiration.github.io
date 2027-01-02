@@ -22,7 +22,7 @@ var APPS = {
     wrap: function (o) { return { known: o.known || [], own: o.own || [] }; },
     join: function (o, d) { var low = function (w) { return String(w).toLowerCase(); }; o.known = union(o.known, d.known, String); o.own = union(o.own, d.own, low); },
     count: function (d) { var s = {}; (d.known || []).concat(d.own || []).forEach(function (w) { s[String(w).toLowerCase()] = 1; }); return Object.keys(s).length; } },
-  wordkeeper: { name: 'WordKeeper', url: '../wordkeeper/', key: 'wordkeeper.v1', shown: true, line: 'Keep your word', unit: 'word',
+  wordkeeper: { name: 'WordKeeper', url: '../wordkeeper/', key: 'wordkeeper.v1', shown: true, line: 'Let your yes be yes', unit: 'word',
     // gone: only its Established words (done) go into a save; the deleted ones do not. WordKeeper's parts() makes the same.
     wrap: function (o) { var d = { wordkeeper: 1, notes: o.notes || [], made: o.made || {} }, g = (o.gone || []).filter(function (n) { return n && n.done; }); if (g.length) d.gone = g; return d; },
     join: function (o, d) {
@@ -34,7 +34,7 @@ var APPS = {
       Object.keys(d.made || {}).forEach(function (k) { o.made[k] = Math.max(o.made[k] || 0, d.made[k]); });
     },
     count: function (d) { return (d.notes || []).length + (d.gone || []).length; } },
-  'number-your-days': { name: 'Number Your Days', url: '../number-your-days/', key: 'number_your_days_v4', shown: true, line: 'Plan your day', unit: 'block',
+  'number-your-days': { name: 'Number Your Days', url: '../number-your-days/', key: 'number_your_days_v4', shown: true, line: 'Make every day count', unit: 'block',
     wrap: function (o) { return { days: 1, logBlocks: o.logBlocks || [], planBlocks: o.planBlocks || [], todos: o.todos || [], taken: o.taken || [], planView: o.planView, splitRatio: o.splitRatio }; },
     join: function (o, d) {
       o.logBlocks = blocks(o.logBlocks, d.logBlocks); o.planBlocks = blocks(o.planBlocks, d.planBlocks);
@@ -45,7 +45,7 @@ var APPS = {
     },
     count: function (d) { return (d.logBlocks || []).concat(d.planBlocks || [], d.todos || []).filter(function (b) { return !b.sample; }).length; } },
   // the same as wrap, join and count in count-the-cost/core.js, so change both together
-  'count-the-cost': { name: 'Count the Cost', url: '../count-the-cost/', key: 'count_the_cost_v1', shown: true, line: 'Plan your money', unit: 'line',
+  'count-the-cost': { name: 'Count the Cost', url: '../count-the-cost/', key: 'count_the_cost_v1', shown: true, line: 'Plan before you build', unit: 'line',
     wrap: function (o) { if (o.ui && o.ui.demo) return { cost: 1 }; return { cost: 1, currency: o.currency, split: o.split, cats: o.cats, items: o.items, months: o.months, tx: o.tx, taken: o.taken, worth: o.worth }; },
     join: function (o, d) {
       var me = this, id = function (x) { return String(x.id); }, sum = function (a) { return (a || []).reduce(function (x, y) { return x + y; }, 0); };
@@ -77,10 +77,10 @@ var APPS = {
 // The first screen, by topic: name, what is in it, where its heading goes, what that says, and a line for a topic without apps.
 // In a topic, a text is an app in APPS; a pair is one that isn't open yet: add it to APPS and put its id here when it opens. A third text is a page to open.
 var TOPICS = [
-  ['Education', ['spelldaspeech', ['Living Words', 'Learn to write by hand']], '../education/#map', 'See the map'],
+  ['Education', ['spelldaspeech', ['Living Words', 'Write the Word on your heart']], '../education/#map', 'See the map'],
   ['Zambian Disciple Movement', ['wordkeeper', 'number-your-days', 'count-the-cost'], '../disciple-movement/', 'See the map'],
-  ['Project PNEUMA', [['Vessel', 'Where donors and ministry workers meet']], '../project-pneuma/', 'See the page', 'A plan to stand behind those who serve'],
-  ['Clayworks', [['Clay course', 'Learn to work with clay', '../clayworks/learn/']], '../clayworks/', 'See the page'],
+  ['Project PNEUMA', [['Vessel', 'Ready for the Master’s use']], '../project-pneuma/', 'See the page', 'A plan to stand behind those who serve'],
+  ['Clayworks', [['Clay course', 'Shape clay that sings for joy to the Lord', '../clayworks/learn/']], '../clayworks/', 'See the page'],
   ['Digital Business Setup', [], '../business/', 'See the page', 'Put a small business online'],
   ['Website', ['quest']] // see SHOW
 ];
@@ -341,7 +341,7 @@ function getApp() {
   var n = el('div', 'card note'), u = navigator.userAgent, droid = /Android/.test(u), here = 'carrierinspiration.github.io/app/';
   // opened inside Facebook, WhatsApp and the like, which can't add an app to the phone
   var caged = /FBAN|FBAV|FB_IAB|Instagram|WhatsApp|Messenger|TikTok|musical_ly|BytedanceWebview|Snapchat|LinkedInApp|Twitter|; wv\)/.test(u) || (/iPhone|iPad|iPod/.test(u) && !/Safari\//.test(u));
-  n.id = 'get'; n.appendChild(el('b', '', 'Get the CIM App'));
+  n.id = 'get'; n.appendChild(el('b', '', 'Get the CIM App Library'));
   if (caged && (IOS || droid)) {
     var to = IOS ? 'Safari' : 'Chrome';
     p(n, 'First, open this page in ' + to + '. Then it shows you what to tap.');
@@ -349,10 +349,10 @@ function getApp() {
     n.appendChild(btn(droid ? 'btn two wide' : 'btn wide', 'Copy the link', function () { copy('https://' + here, function () { toast('Copied. Open ' + to + ' and paste it at the top or bottom, where the address goes.'); }); }));
     return n;
   }
-  p(n, 'This is the Carrier Inspiration Ministries app. It’s free, and all our apps are inside it.');
+  p(n, 'Carry your inspiration with you. It’s free, and all our apps are inside it.');
   if (ask) n.appendChild(btn('btn wide', 'Add to my phone', function () { var q = ask; ask = null; q.prompt(); draw(); }));
-  else if (IOS) guide(n, [['share', 'Tap the Share button, the square with an arrow. If you don’t see it, tap the three dots first.'], ['add', 'Scroll down and tap Add to Home Screen. Then tap Add.'], ['tree', 'Open the CIM App, the tree on your Home Screen.']]);
-  else if (droid) guide(n, [['dots', 'Tap the three dots at the top of the screen.'], ['add', 'Tap Add to Home screen or Install app. Then tap Install.'], ['tree', 'Open the CIM App, the tree on your Home screen.']]);
+  else if (IOS) guide(n, [['share', 'Tap the Share button, the square with an arrow. If you don’t see it, tap the three dots first.'], ['add', 'Scroll down and tap Add to Home Screen. Then tap Add.'], ['tree', 'Open the CIM App Library, the tree on your Home Screen.']]);
+  else if (droid) guide(n, [['dots', 'Tap the three dots at the top of the screen.'], ['add', 'Tap Add to Home screen or Install app. Then tap Install.'], ['tree', 'Open the CIM App Library, the tree on your Home screen.']]);
   else p(n, 'On your phone, open ' + here + ' and it shows you what to tap.');
   if (IOS || droid) p(n, 'Already have it? Look for the tree on your Home Screen.');
   return n;
@@ -361,6 +361,7 @@ function draw() {
   load(); gather();
   var L = $('list'), f = $('first'), has = stored().length, n;
   f.textContent = L.textContent = '';
+  $('how').hidden = installed(); // the film stays in the page, so drawing again doesn't stop it
   if (!installed()) { f.appendChild(getApp());
   } else if (IOS && OLD) {
     n = el('div', 'card note'); n.appendChild(el('b', '', 'This is now the CIM App, with the tree as its picture'));

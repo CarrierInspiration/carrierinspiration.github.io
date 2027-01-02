@@ -456,23 +456,18 @@
 },
 {
 "id": "film-button",
-"title": "Video: Put SpelldaSpeech on your phone",
-"line": "A short video that shows people how to add SpelldaSpeech to their phone’s home screen, so it opens like an app.",
+"title": "Video: Get the CIM App Library on your phone",
+"line": "Live on your app page, with its own link to share.",
 "img": "phone.svg",
 "video": true,
 "who": "claude",
 "links": [
 [
-"See the page it goes on",
-"../education/#spelldaspeech"
+"Go to the video",
+"../get/"
 ]
 ],
-"about": {
-"why": "Once it’s there, people can read the stories with no internet. Many people don’t know a phone can do this.",
-"you": "Read the script and say what to change.",
-"claude": "Claude writes a script for you to read. The video gets made only after you say yes to the script.",
-"end": "A video for your education page, and a link to send when someone asks how."
-}
+"done": "2027-01-02"
 },
 {
 "id": "film-clay",

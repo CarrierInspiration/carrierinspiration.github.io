@@ -1,7 +1,7 @@
 // Opens from the phone's saved copy, then fetches a newer one for next time.
 // Raise the number in CACHE with every change: phones then fetch everything anew, and an open page shows it by itself (renew() in app.js).
 // Other apps on this website keep their own caches, so only "ministry-app-" ones are touched.
-const CACHE = 'ministry-app-v23';
+const CACHE = 'ministry-app-v24';
 const FILES = ['./', 'app.css', 'app.js', 'manifest.webmanifest', 'icon-192.png', 'ministry-logo.png', 'apple-touch-icon.png', 'wordkeeper.png', 'spelldaspeech.png', 'quest.png', 'living-words.png', 'number-your-days.png', 'count-the-cost.png', 'vessel.png', 'clay-course.png',
   '../assets/cormorant-garamond-latin-600-normal.woff2', '../assets/inter-latin-500-normal.woff2', '../assets/inter-latin-600-normal.woff2'];
 self.addEventListener('install', e => {
@@ -19,7 +19,7 @@ self.addEventListener('activate', e => {
 });
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
-  if (e.request.method !== 'GET' || url.origin !== location.origin) return;
+  if (e.request.method !== 'GET' || url.origin !== location.origin || /\.mp4$/.test(url.pathname)) return; // films come in pieces, which can't be saved here
   const page = url.pathname.replace(/index\.html$/, '') === new URL('./', location).pathname;
   if (e.request.mode === 'navigate' && !page) return; // another file opened by itself must not replace the start page
   const key = page ? './' : e.request;
