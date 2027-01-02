@@ -286,13 +286,14 @@
 {
 "id": "page-disciple",
 "title": "A page for the Zambian Disciple Movement",
-"line": "A page on your website that explains the movement and how to join a small group.",
+"line": "Live on your website.",
 "img": "group.jpg",
 "who": "claude",
+"done": "2027-01-02",
 "links": [
 [
-"See it on your home page now",
-"../#disciple"
+"Open the movement’s page",
+"../disciple-movement/"
 ]
 ],
 "about": {
@@ -327,6 +328,7 @@
 "line": "A page on your website that lists the twelve services you offer small Zambian businesses.",
 "img": "biz.jpg",
 "who": "claude",
+"doing": true,
 "links": [
 [
 "See it on your home page now",
@@ -346,6 +348,7 @@
 "line": "One page that explains the whole project simply, then leads to the coins, the Vessel app and the goals.",
 "img": "pneuma.jpg",
 "who": "claude",
+"doing": true,
 "links": [
 [
 "See it on your home page now",
@@ -443,6 +446,7 @@
 "img": "story.jpg",
 "video": true,
 "who": "claude",
+"doing": true,
 "links": [
 [
 "See the page it goes on",
@@ -509,7 +513,7 @@
 "links": [
 [
 "See this part of your website now",
-"../#disciple"
+"../disciple-movement/"
 ]
 ],
 "about": {
@@ -666,6 +670,7 @@
 "line": "Imagine one Zambian village where the Great Commission has been fulfilled. What do you see people doing there?",
 "img": "village.svg",
 "who": "you",
+"done": "2027-01-02",
 "say": "Quest: Picture one village [picture-village]\n\nPicture one Zambian village where the Great Commission has been fulfilled. What do you see people doing there?\n\nIn that village, I see people ",
 "links": [
 [
