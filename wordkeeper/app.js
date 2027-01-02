@@ -73,15 +73,20 @@ function tidy(n) {
 function clean(o) {
   var r = blank(), seen = {};
   if (!o || !Array.isArray(o.notes)) return null;
-  o.notes.forEach(function (n) { var w = tidy(n); if (w && !seen[w.id]) { seen[w.id] = 1; r.notes.push(w); } });
-  // Deleted words: cut is when, done means the review finished it, sent is when Transfer last copied it. Gone after 30 days.
+  // gone holds two folders. Established words have done and stay until they are cleared; unspoken (deleted) ones go after 30 days.
+  // cut is when a word went there. An established word wins over the same word in an older save, which would bring it back.
   r.gone = [];
-  (Array.isArray(o.gone) ? o.gone : []).forEach(function (n) {
-    var w = tidy(n);
-    if (!w || seen[w.id] || !(n.cut > Date.now() - KEEP)) return;
-    seen[w.id] = 1; w.cut = n.cut; if (n.done) w.done = 1; if (n.sent > 0) w.sent = n.sent;
-    r.gone.push(w);
-  });
+  function shelve(done) {
+    (Array.isArray(o.gone) ? o.gone : []).forEach(function (n) {
+      var w = tidy(n);
+      if (!w || seen[w.id] || !!n.done !== done || !(n.cut > (done ? 0 : Date.now() - KEEP))) return;
+      seen[w.id] = 1; w.cut = n.cut; if (done) w.done = 1;
+      r.gone.push(w);
+    });
+  }
+  shelve(true);
+  o.notes.forEach(function (n) { var w = tidy(n); if (w && !seen[w.id]) { seen[w.id] = 1; r.notes.push(w); } });
+  shelve(false);
   Object.keys(o.made || {}).forEach(function (k) { if (goodDay(k) && o.made[k] > 0) r.made[k] = Math.floor(o.made[k]); });
   r.notes.forEach(function (n) { r.made[n.day] = Math.max(r.made[n.day] || 0, n.n); });
   r.view = o.view === 'm' ? 'm' : 'w';
@@ -178,11 +183,16 @@ function save() {
 // Files the notes in Storehouse by itself, where the two share this phone's storage. It reads what is
 // stored, not S, so a note still being written is left out and the code matches Storehouse's own.
 var soon;
+function parts(o) { // what a save holds: the CIM App makes the same from this storage (wrap in app/app.js)
+  var d = { wordkeeper: 1, notes: o.notes, made: o.made }, g = (o.gone || []).filter(function (n) { return n.done; });
+  if (g.length) d.gone = g;
+  return d;
+}
 function autosave() {
   clearTimeout(soon);
   try {
     var o = JSON.parse(localStorage.getItem(KEY));
-    if (o && o.notes) SaveCode.auto('wordkeeper', { wordkeeper: 1, notes: o.notes, made: o.made }, o.notes.length);
+    if (o && o.notes) { var d = parts(o); SaveCode.auto('wordkeeper', d, o.notes.length + (d.gone || []).length); }
   } catch (e) {}
 }
 var S = load(), anchor = today(), lastDay = anchor;
@@ -198,7 +208,7 @@ function onDay(d) { return S.notes.filter(function (n) { return n.due === d; }).
 function find(id, list) { return (list || S.notes).filter(function (n) { return n.id === id; })[0]; }
 function ids(list) { return list.map(function (n) { return n.id; }); }
 function many(c) { return c + (c === 1 ? ' word' : ' words'); }
-function remove(which, done) { // to Deleted words
+function remove(which, done) { // to Unspoken words, or with done to Established words
   which.forEach(function (id) {
     var n = find(id); if (!n) return;
     S.notes.splice(S.notes.indexOf(n), 1);
@@ -297,17 +307,23 @@ function marks() {
   b.className = picked ? 'on' : '';
   b.textContent = ''; if (!picked) return;
   b.appendChild(el('b', '', list.length + ' chosen'));
+  if (shelf) {
+    b.appendChild(btn('btn green', 'Restore', function () { bring(list, here); }));
+    b.appendChild(btn('btn red', 'Delete', function () { discard(list, here); }));
+    b.appendChild(btn('btn', 'Cancel', unpick)); return;
+  }
   b.appendChild(btn('btn blue', 'Move', function () {
     var go = here;
     pick(null, function (d) { var undo = move(list, d); go(); toast(many(list.length) + ' moved to ' + long(d), function () { undo(); go(); }); }, go);
   }));
   b.appendChild(btn('btn red', 'Delete', function () {
     var go = here; unpick(); remove(list); go();
-    toast(many(list.length) + ' deleted', function () { restore(list); go(); });
+    toast(many(list.length) + ' moved to Unspoken words', function () { restore(list); go(); });
   }));
   b.appendChild(btn('btn', 'Cancel', unpick));
 }
 function unpick() { picked = null; marks(); }
+var shelf = ''; // the folder that is open: 'done', 'gone' or none
 var here = null; // shows again the view that the words were picked in
 
 // "Are you sure?", on top of whatever is open
@@ -360,8 +376,10 @@ function readCode(text) { // a save code, or the plain copy that the first versi
 function join(r) { // adds what is missing, and never changes or removes a note
   var before = JSON.stringify(S), have = {}, count = 0;
   S.notes.forEach(function (n) { have[n.id] = 1; });
+  S.gone.forEach(function (n) { if (n.done) have[n.id] = 1; });
   r.notes.forEach(function (n) { if (!have[n.id]) { S.notes.push(n); count++; } });
   S.gone = S.gone.filter(function (n) { return !find(n.id); });
+  r.gone.forEach(function (n) { if (n.done && !find(n.id) && !find(n.id, S.gone)) { S.gone.push(n); count++; } });
   Object.keys(r.made).forEach(function (d) { S.made[d] = Math.max(S.made[d] || 0, r.made[d]); });
   if (!save()) { S = JSON.parse(before); return false; }
   toast(count ? many(count) + (count === 1 ? ' is' : ' are') + ' back.' : 'Your words are already here.');
@@ -377,10 +395,10 @@ function intake() {
   try { localStorage.removeItem(PUT); } catch (e) {}
 }
 function keepCode() {
-  if (!S.notes.length) { toast('There are no words to save yet.'); return; }
+  if (!S.notes.length && !parts(S).gone) { toast('There are no words to save yet.'); return; }
   // where Storehouse shares this storage it reads the notes itself; anywhere else the code has to be copied
   if (SaveCode.inside('wordkeeper')) { if (save()) SaveCode.go('wordkeeper'); return; }
-  var c = SaveCode.pack('wordkeeper', { wordkeeper: 1, notes: S.notes, made: S.made });
+  var c = SaveCode.pack('wordkeeper', parts(S));
   SaveCode.copy(c, function () { toast('Copied. To finish saving, open the CIM App (the tree picture) and tap Restore progress.'); }, function () {
     help(); var b = $('paste'); b.value = c; b.scrollIntoView(); b.focus(); b.setSelectionRange(0, c.length);
     toast('Hold the text in the box and tap Copy.');
@@ -431,7 +449,7 @@ function fit(count) {
   [].forEach.call(b.querySelectorAll('.words'), function (x) { x.style.lineHeight = line + 'px'; x.style.padding = '1px 0 0'; x.style.maxHeight = room + 1 + 'px'; });
 }
 function draw() {
-  intake();
+  intake(); arrivals();
   var t = today(), list = open(t), board = $('board');
   $('today').textContent = long(t);
   board.textContent = '';
@@ -442,7 +460,7 @@ function draw() {
   fit(list.length);
   $('review').textContent = list.length ? 'Review (' + list.length + ')' : 'Review';
   $('help').textContent = 'Menu';
-  calendar(); here = close; marks();
+  calendar(); here = close; shelf = ''; marks();
 }
 function tiny() { return window.innerHeight <= 600; }
 function minis(d, max, bare, skip) { // bare: past max, only the count fits. skip: a note to leave out
@@ -503,7 +521,7 @@ function renew() { if (stale && !$('layer').firstChild && !$('pop').firstChild) 
 var back, keys = null;
 function screen(cls) {
   var l = $('layer'), s = el('div', 'screen ' + (cls || ''));
-  if (picked) unpick();
+  shelf = ''; if (picked) unpick();
   if (!l.firstChild) back = document.activeElement;
   l.textContent = ''; l.appendChild(s); keys = null; $('app').setAttribute('aria-hidden', 'true');
   s.setAttribute('role', 'dialog'); s.setAttribute('aria-modal', 'true');
@@ -530,7 +548,7 @@ function look(n, after) {
     pick(n, function (d) { var undo = move([id], d); done(); toast('Moved to ' + long(d), function () { undo(); done(); }); }, function () { look(n, after); });
   }));
   w.appendChild(btn('btn red', 'Delete', function () {
-    remove([id]); done(); toast('Word deleted', function () { restore([id]); done(); });
+    remove([id]); done(); toast('Moved to Unspoken words', function () { restore([id]); done(); });
   }));
   s.appendChild(w);
   s.onclick = function (e) { if (e.target === s) done(); };
@@ -635,45 +653,91 @@ function write(old, after, away, day) {
   box.focus();
 }
 
-function dayScreen(d) {
-  var s = screen(), l = onDay(d);
+function dayScreen(d, from) { // from: 1 when it comes in from the right, -1 from the left
+  var s = screen('oneday' + (from ? from > 0 ? ' next' : ' prev' : '')), l = onDay(d), x0 = null, y0;
   function again() { dayScreen(d); }
+  function turn(by) { if (picked) return; hush(); anchor = plus(d, by); dayScreen(anchor, by); }
+  // pulling to the right shows the day before, to the left the day after
+  s.addEventListener('touchstart', function (e) { x0 = e.touches.length === 1 ? e.touches[0].clientX : null; y0 = e.touches[0].clientY; }, { passive: true });
+  s.addEventListener('touchend', function (e) {
+    var t = e.changedTouches[0], dx = x0 === null ? 0 : t.clientX - x0, dy = t.clientY - y0; x0 = null;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) turn(dx > 0 ? -1 : 1);
+  }, { passive: true });
+  s.addEventListener('touchcancel', function () { x0 = null; }, { passive: true });
   bar(s, long(d), btn('btn', 'Back', close), d >= today() ? btn('btn yellow', 'Add word', function () { write(null, again, again, d); }) : null);
   if (!l.length) s.appendChild(el('div', 'empty', d < today() ? 'Nothing is left from this day.' : 'No words for this day yet.'));
   var w = el('div', 'list');
   l.forEach(function (n) { w.appendChild(slot(n, function () { look(n, again); })); });
-  s.appendChild(w); here = again; keys = function (e) { if (e.key === 'Escape') close(); };
+  s.appendChild(w); s.appendChild(el('p', 'say', '← Swipe to change the day →'));
+  here = again; keys = function (e) { if (e.key === 'Escape') close(); else if (e.key === 'ArrowLeft') turn(-1); else if (e.key === 'ArrowRight') turn(1); };
 }
 
-// ---- deleted words, kept for 30 days
-function bin() {
-  var s = screen('bin'), on = {}, l = S.gone.slice().sort(function (a, b) { return b.cut - a.cut; });
-  bar(s, 'Deleted words', btn('btn', 'Back', help));
-  keys = function (e) { if (e.key === 'Escape') help(); };
-  if (!l.length) { s.appendChild(el('div', 'empty', 'There are no deleted words.')); return; }
-  s.appendChild(el('p', 'say', 'Tap the words you want. Each one is emptied by itself 30 days after it was deleted.'));
-  function chosen() { return Object.keys(on); }
-  var row = el('div', 'three');
-  var back = btn('btn green', '', function () { var c = chosen(); restore(c); bin(); toast(many(c.length) + (c.length === 1 ? ' is' : ' are') + ' back'); });
-  var del = btn('btn', '', function () { var c = chosen(); sure(many(c.length) + ' will be gone for good.', 'Yes, delete', function () { wipe(c); }); });
-  var all = btn('btn red', 'Delete all', function () { sure('All ' + many(l.length) + ' in this folder will be gone for good.', 'Yes, delete all', function () { wipe(ids(l)); }); });
-  function wipe(c) { S.gone = S.gone.filter(function (n) { return c.indexOf(n.id) < 0; }); save(); bin(); toast(many(c.length) + ' deleted for good'); }
-  function show() { var c = chosen().length; back.textContent = 'Restore' + (c ? ' (' + c + ')' : ''); del.textContent = 'Delete' + (c ? ' (' + c + ')' : ''); back.disabled = del.disabled = !c; }
-  row.appendChild(back); row.appendChild(del); row.appendChild(all); s.appendChild(row);
-  var w = el('div', 'list');
-  l.forEach(function (n) {
-    var x = el('div', 'slot'), q = el('div', 'sq'), c = note(n, 'div'), left = Math.max(1, Math.ceil((n.cut + KEEP - Date.now()) / 864e5));
-    c.setAttribute('role', 'button'); c.tabIndex = 0; c.setAttribute('aria-pressed', 'false');
-    c.onclick = function () { if (on[n.id]) delete on[n.id]; else on[n.id] = 1; x.className = 'slot' + (on[n.id] ? ' picked' : ''); c.setAttribute('aria-pressed', on[n.id] ? 'true' : 'false'); show(); };
-    c.onkeydown = function (e) { if (e.target === c && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); c.onclick(); } };
-    q.appendChild(c); x.appendChild(q); x.appendChild(el('small', 'left', left + (left === 1 ? ' day left' : ' days left'))); w.appendChild(x);
-  });
-  show(); s.appendChild(w);
+// ---- the two folders: Established words (done, or arrived in Number Your Days) and Unspoken words (deleted, kept for 30 days)
+function inFolder(done) { return S.gone.filter(function (n) { return !!n.done === done; }).sort(function (a, b) { return b.cut - a.cut; }); }
+function folder(done) {
+  var s = screen('bin'), l = inFolder(done), t = today(), monday = plus(t, -wd(t));
+  function again() { folder(done); }
+  bar(s, done ? 'Established words' : 'Unspoken words', btn('btn', 'Back', help));
+  here = again; shelf = done ? 'done' : 'gone'; keys = function (e) { if (e.key === 'Escape') { if (picked) unpick(); else help(); } };
+  if (!l.length) { s.appendChild(el('div', 'empty', done ? 'No established words yet. Words you finish in Review, and words that arrive in Number Your Days, come here.' : 'There are no unspoken words. Words you delete come here for 30 days.')); return; }
+  function since(d) { return l.filter(function (n) { return ymd(new Date(n.cut)) >= d; }).length; }
+  s.appendChild(el('p', 'tally', done ? 'Today ' + since(t) + '  ·  This week ' + since(monday) + '  ·  All ' + l.length : many(l.length) + ', each emptied by itself after 30 days'));
+  s.appendChild(el('p', 'say', 'Tap a word to open it. Hold one down to choose several.'));
+  var row = el('div', 'two');
+  row.appendChild(btn('btn red', done ? 'Clear established words' : 'Delete all', function () {
+    if (done) { sure('All ' + many(l.length) + ' here will move to Unspoken words, where you can restore them for 30 days.' + waits(l), 'Yes, clear them', function () { shelve(ids(l), again); }); return; }
+    sure('All ' + many(l.length) + ' in this folder will be gone for good.', 'Yes, delete all', function () { wipe(ids(l), again); });
+  }));
+  s.appendChild(row);
+  var w = el('div', 'list'), got = arrived();
+  l.forEach(function (n) { var x = slot(n, function () { lookIn(n, again); }); x.appendChild(el('small', 'left', about(n, got))); w.appendChild(x); });
+  s.appendChild(w); marks();
 }
+function about(n, got) {
+  if (!n.done) { var d = Math.max(1, Math.ceil((n.cut + KEEP - Date.now()) / 864e5)); return d + (d === 1 ? ' day left' : ' days left'); }
+  var p = pending(n, got), say = [short(ymd(new Date(n.cut)))];
+  if (n.kind) say.push(p.indexOf(TYPE[n.kind]) < 0 ? 'in Number Your Days' : 'ready for Number Your Days');
+  if (n.tx) say.push('ready for Count the Cost');
+  return say.join(', ');
+}
+function waits(l) { // a warning when a word would leave before its app has it
+  var got = arrived(), c = l.filter(function (n) { return n.done && pending(n, got).length; }).length;
+  return c ? ' ' + many(c) + (c === 1 ? ' has' : ' have') + ' not reached ' + (c === 1 ? 'its' : 'their') + ' app yet and will leave the transfer code.' : '';
+}
+function lookIn(n, back) {
+  var s = screen('look'), c = note(n, 'div', true), w = el('div', 'ways');
+  bar(s, '', btn('btn', 'Back', back)); size(c, .58); c.classList.add('grow'); s.appendChild(c);
+  w.appendChild(btn('btn green', 'Restore', function () { bring([n.id], back); }));
+  w.appendChild(btn('btn red', 'Delete', function () { discard([n.id], back); })); s.appendChild(w);
+  s.onclick = function (e) { if (e.target === s) back(); };
+  keys = function (e) { if (e.key === 'Escape') back(); };
+}
+function bring(list, go) { // back to its day. A word that had arrived gets a new id, or it would be moved here again at once.
+  var got = arrived();
+  list.forEach(function (id) {
+    var g = find(id, S.gone); if (!g) return;
+    if (g.kind && pending(g, got).indexOf(TYPE[g.kind]) < 0) g.id = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+    restore([g.id]);
+  });
+  go(); toast(many(list.length) + (list.length === 1 ? ' is' : ' are') + ' back');
+}
+function discard(list, go) { // from Established to Unspoken, and from Unspoken for good
+  var l = S.gone.filter(function (n) { return list.indexOf(n.id) >= 0; }), done = l.length && l[0].done, w = done ? waits(l) : '';
+  if (!done) sure(many(l.length) + ' will be gone for good.', 'Yes, delete', function () { wipe(list, go); });
+  else if (w) sure(many(l.length) + ' will move to Unspoken words.' + w, 'Yes, delete', function () { shelve(list, go); });
+  else shelve(list, go);
+}
+function shelve(list, go) {
+  var was = [];
+  list.forEach(function (id) { var g = find(id, S.gone); if (!g) return; was.push([id, g.cut]); delete g.done; g.cut = Date.now(); });
+  save(); go();
+  toast(many(list.length) + ' moved to Unspoken words', function () { was.forEach(function (x) { var g = find(x[0], S.gone); if (g) { g.done = 1; g.cut = x[1]; } }); save(); go(); });
+}
+function wipe(list, go) { S.gone = S.gone.filter(function (n) { return list.indexOf(n.id) < 0; }); save(); go(); toast(many(list.length) + ' deleted for good'); }
 function clearAll() {
   var l = ids(S.notes);
   if (!l.length) { toast('There are no words to clear.'); return; }
-  sure('This clears ' + (l.length === 1 ? 'your 1 word' : 'all ' + l.length + ' words') + ', on every day, also the days ahead. You can bring them back from Deleted words for 30 days.', 'Yes, clear all words', function () {
+  sure('This clears ' + (l.length === 1 ? 'your 1 word' : 'all ' + l.length + ' words') + ', on every day, also the days ahead. You can bring them back from Unspoken words for 30 days.', 'Yes, clear all words', function () {
     remove(l); close(); toast('All words cleared', function () { restore(l); draw(); });
   });
 }
@@ -686,15 +750,38 @@ function amount(text) { // only when the word holds one plain number, such as 50
   var m = text.replace(/(\d),(?=\d{3}(?!\d))/g, '$1').match(/\d+(?:[.:\/-]\d+)*(?:[a-z]+)?/gi) || [];
   return m.length === 1 && /^\d+(\.\d+)?$/.test(m[0]) ? parseFloat(m[0]) : null;
 }
-function marked() { // also what the review finished, until it was copied for an app that could take it
-  return S.notes.concat(S.gone.filter(function (n) { return n.done && (!n.sent || n.sent > Date.now() - 432e5); })).filter(function (n) { return n.tx || n.kind; }).sort(order);
+// Number Your Days shares this storage and lists what it established as "event:<word id>". That is the only proof that a
+// word arrived: a copied code may never be pasted, so copying alone moves nothing. Count the Cost has no such list yet.
+var TYPE = { event: 'event', todo: 'todo', log: 'timelog' }, DAYS = 'number_your_days_v4';
+function arrived() { try { var t = JSON.parse(localStorage.getItem(DAYS)).taken; return Array.isArray(t) ? t : []; } catch (e) { return []; } }
+function pending(n, got) { // what of a word has not reached its app
+  var p = [];
+  if (n.tx) p.push('transaction');
+  if (n.kind && got.indexOf(TYPE[n.kind] + ':' + n.id) < 0) p.push(TYPE[n.kind]);
+  return p;
+}
+function marked() { // also established words, until their app has them
+  var got = arrived();
+  return S.notes.concat(inFolder(true)).filter(function (n) { return pending(n, got).length; }).sort(order);
+}
+function arrivals() { // words that reached Number Your Days leave their day for Established words
+  var got = arrived(), l = ids(S.notes.filter(function (n) { return n.kind && pending(n, got).indexOf(TYPE[n.kind]) < 0; }));
+  if (!l.length) return false;
+  remove(l, true);
+  toast(many(l.length) + ' arrived in Number Your Days. Find ' + (l.length === 1 ? 'it' : 'them') + ' in the Menu, under Established words.');
+  return true;
+}
+function landed() { // coming back from Number Your Days, also onto a review that is still open
+  var l = $('layer');
+  if ((!l.firstChild || l.querySelector('.reviewing')) && arrivals()) close();
 }
 function parcel(list) {
-  var items = [];
+  var items = [], got = arrived();
   list.forEach(function (n) {
+    var p = pending(n, got);
     function add(type, more) { var x = { id: n.id, type: type, text: n.text, date: n.on, time: n.time || null }; Object.keys(more || {}).forEach(function (k) { x[k] = more[k]; }); items.push(x); }
     if (n.tx) add('transaction', { sign: n.tx, amount: amount(n.text) });
-    if (n.kind) add(n.kind === 'log' ? 'timelog' : n.kind);
+    if (n.kind && p.indexOf(TYPE[n.kind]) >= 0) add(TYPE[n.kind]);
   });
   return { transfer: 1, from: 'wordkeeper', at: new Date().toISOString(), items: items };
 }
@@ -717,11 +804,10 @@ function transfer(s) { // the button, and under it the two links once the code i
       out.appendChild(two); w.appendChild(out); out.scrollIntoView(false);
     }
     SaveCode.copy(code, function () {
-      l.forEach(function (n) { if (n.cut && (!n.tx || TO.cost.url) && (!n.kind || TO.days.url)) n.sent = Date.now(); }); save();
       var by = {}, say = [];
       p.items.forEach(function (x) { by[x.type] = (by[x.type] || 0) + 1; });
       [['transaction', 'transaction'], ['event', 'event'], ['todo', 'to-do'], ['timelog', 'time log']].forEach(function (x) { if (by[x[0]]) say.push(by[x[0]] + ' ' + x[1] + (by[x[0]] > 1 ? 's' : '')); });
-      links('Code copied: ' + say.join(', ') + '.');
+      links('Code copied: ' + say.join(', ') + '.' + (p.items.length > (by.transaction || 0) ? ' Words that arrive in Number Your Days move to Established words.' : '') + (by.transaction ? ' Transactions stay ready until Count the Cost opens.' : ''));
     }, function () {
       var t = el('textarea'); t.value = code; t.readOnly = true; t.setAttribute('aria-label', 'Transfer code'); out.appendChild(t);
       links('Hold the text in the box and tap Copy.'); t.focus(); t.setSelectionRange(0, code.length);
@@ -766,7 +852,7 @@ function review() {
   function drop(n) {
     var was = at, id = n.id;
     remove([id], true); at++; show();
-    toast('Word done', function () { restore([id]); at = was; show(); });
+    toast('Moved to Established words', function () { restore([id]); at = was; show(); });
   }
   function keep(n) {
     pick(n, function (d) {
@@ -838,8 +924,10 @@ function help() {
   function p(x) { s.appendChild(el('p', '', x)); }
   function ol(a) { var o = el('ol'); a.forEach(function (x) { o.appendChild(el('li', '', x)); }); s.appendChild(o); }
   var mine = el('div', 'two');
-  mine.appendChild(btn('btn blue', 'Deleted words' + (S.gone.length ? ' (' + S.gone.length + ')' : ''), bin));
-  mine.appendChild(btn('btn red', 'Clear all words', clearAll)); s.appendChild(mine);
+  [['green', 'Established words', true], ['blue', 'Unspoken words', false]].forEach(function (x) {
+    var c = inFolder(x[2]).length; mine.appendChild(btn('btn ' + x[0], x[1] + (c ? ' (' + c + ')' : ''), function () { folder(x[2]); }));
+  });
+  s.appendChild(mine); mine = el('div', 'two'); mine.appendChild(btn('btn red', 'Clear all words', clearAll)); s.appendChild(mine);
   h('How it works');
   ol(['In the morning, open it and look at your day.', 'All day, tap Add word when something happens or you say you will do something.', 'In the evening, tap Review. Put each word in your schedule and swipe right when it is done, or swipe left and choose the day it matters.']);
   p('A word you haven’t reviewed stays on the board until you do. “2 of 5” means the second of five words made that day.');
@@ -847,7 +935,10 @@ function help() {
   p('While you write, the card on the rings says what the word is. On the left, Transaction puts a + or − on the word: + was paid to you, − you paid out. On the right, choose Event, To-Do or Time Log. Set the day and time below. Tap a mark again to take it off.');
   p('In the review, tap Transfer to copy all your marked words as one code for Count the Cost and Number Your Days.');
   h('Move and delete');
-  p('Tap a word to move or delete it. Hold a word down to choose several at once. To write a word for another day, tap that day in the calendar, then Add word. What you delete waits in Deleted words for 30 days.');
+  p('Tap a word to move or delete it. Hold a word down to choose several at once. To write a word for another day, tap that day in the calendar, then Add word. There, swipe left for the next day, or right for the day before.');
+  h('Two folders');
+  p('Established words holds what you finished: words you swiped right in Review, and words that arrived in Number Your Days. They stay until you clear them.');
+  p('Unspoken words holds what you deleted, for 30 days. In both, tap a word to open it, or hold one down to choose several, then restore or delete them.');
   h('Keep a copy');
   p(SaveCode.inside('wordkeeper') ? 'WordKeeper saves itself in the CIM App after every change. You don’t need to tap anything.' : 'Open WordKeeper in the CIM App and it saves itself after every change.');
   p(SaveCode.inside('wordkeeper') ? 'Your words are in the app, on this phone only. In case you ever lose or change your phone, tap Save progress there and keep the code it copies. It holds your words, so share it only with someone who may read them.' : 'To bring the words from here into that app, tap Save my progress, then tap Restore progress in the app. What you copy holds your words, so share it only with someone who may read them.');
@@ -884,9 +975,9 @@ function wake() { // a new day may have started while the app was in the backgro
   var t = today();
   if (t !== lastDay) { lastDay = t; anchor = t; if (!$('layer').firstChild) draw(); }
 }
-document.addEventListener('visibilitychange', function () { if (document.hidden) autosave(); else wake(); }); window.addEventListener('pagehide', autosave); window.addEventListener('focus', wake); setInterval(wake, 30000);
+document.addEventListener('visibilitychange', function () { if (document.hidden) autosave(); else { wake(); landed(); } }); window.addEventListener('pageshow', function (e) { if (e.persisted) landed(); }); window.addEventListener('pagehide', autosave); window.addEventListener('focus', wake); setInterval(wake, 30000);
 window.addEventListener('resize', function () { if (!$('layer').firstChild) draw(); });
-window.addEventListener('storage', function (e) { if ($('layer').firstChild) return; if (e.key === KEY) S = load(); if (e.key === KEY || e.key === PUT) draw(); });
+window.addEventListener('storage', function (e) { if (e.key === DAYS) landed(); if ($('layer').firstChild) return; if (e.key === KEY) S = load(); if (e.key === KEY || e.key === PUT) draw(); });
 draw(); autosave();
 if (broken) toast('This browser is not saving words. Turn off Private Browsing.');
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});

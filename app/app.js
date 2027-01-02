@@ -23,12 +23,17 @@ var APPS = {
     join: function (o, d) { var low = function (w) { return String(w).toLowerCase(); }; o.known = union(o.known, d.known, String); o.own = union(o.own, d.own, low); },
     count: function (d) { var s = {}; (d.known || []).concat(d.own || []).forEach(function (w) { s[String(w).toLowerCase()] = 1; }); return Object.keys(s).length; } },
   wordkeeper: { name: 'WordKeeper', url: '../wordkeeper/', key: 'wordkeeper.v1', shown: true, line: 'Keep your word', unit: 'word',
-    wrap: function (o) { return { wordkeeper: 1, notes: o.notes || [], made: o.made || {} }; },
+    // gone: only its Established words (done) go into a save; the deleted ones do not. WordKeeper's parts() makes the same.
+    wrap: function (o) { var d = { wordkeeper: 1, notes: o.notes || [], made: o.made || {} }, g = (o.gone || []).filter(function (n) { return n && n.done; }); if (g.length) d.gone = g; return d; },
     join: function (o, d) {
-      o.notes = union(o.notes, d.notes, function (n) { return String(n && n.id); }); o.made = o.made || {};
+      var id = function (n) { return String(n && n.id); }, done = (o.gone || []).filter(function (n) { return n && n.done; }).map(id);
+      d.notes = d.notes.filter(function (n) { return done.indexOf(id(n)) < 0; }); // established here since that save
+      o.notes = union(o.notes, d.notes, id); o.made = o.made || {};
+      var day = o.notes.map(id), more = (d.gone || []).filter(function (n) { return day.indexOf(id(n)) < 0; });
+      if (more.length) o.gone = union(o.gone, more, id);
       Object.keys(d.made || {}).forEach(function (k) { o.made[k] = Math.max(o.made[k] || 0, d.made[k]); });
     },
-    count: function (d) { return (d.notes || []).length; } },
+    count: function (d) { return (d.notes || []).length + (d.gone || []).length; } },
   'number-your-days': { name: 'Number Your Days', url: '../number-your-days/', key: 'number_your_days_v4', shown: true, line: 'Plan your day', unit: 'block',
     wrap: function (o) { return { days: 1, logBlocks: o.logBlocks || [], planBlocks: o.planBlocks || [], todos: o.todos || [], taken: o.taken || [], planView: o.planView, splitRatio: o.splitRatio }; },
     join: function (o, d) {
