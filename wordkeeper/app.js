@@ -73,14 +73,16 @@ function tidy(n) {
 function clean(o) {
   var r = blank(), seen = {};
   if (!o || !Array.isArray(o.notes)) return null;
-  // gone holds two folders. Established words have done and stay until they are cleared; unspoken (deleted) ones go after 30 days.
+  // gone holds three folders. Established words have done, transferred ones done and over; both stay until they are cleared.
+  // wiped: an established word that was cleared. Its text is gone, and the rest stays so that the tally still counts it.
+  // Unspoken (deleted) ones have neither and go after 30 days.
   // cut is when a word went there. An established word wins over the same word in an older save, which would bring it back.
   r.gone = [];
   function shelve(done) {
     (Array.isArray(o.gone) ? o.gone : []).forEach(function (n) {
       var w = tidy(n);
       if (!w || seen[w.id] || !!n.done !== done || !(n.cut > (done ? 0 : Date.now() - KEEP))) return;
-      seen[w.id] = 1; w.cut = n.cut; if (done) w.done = 1;
+      seen[w.id] = 1; w.cut = n.cut; if (done) { w.done = 1; if (n.over) w.over = 1; if (n.wiped) w.wiped = 1; }
       r.gone.push(w);
     });
   }
@@ -89,7 +91,7 @@ function clean(o) {
   shelve(false);
   Object.keys(o.made || {}).forEach(function (k) { if (goodDay(k) && o.made[k] > 0) r.made[k] = Math.floor(o.made[k]); });
   r.notes.forEach(function (n) { r.made[n.day] = Math.max(r.made[n.day] || 0, n.n); });
-  r.view = o.view === 'm' ? 'm' : 'w';
+  r.view = o.view === 'm' ? 'm' : 'w'; if (o.sorted) r.sorted = 1;
   return r;
 }
 // The save code every app of the ministry can share. Copy this block into an app (plain JavaScript, works from about iOS 11).
@@ -208,11 +210,11 @@ function onDay(d) { return S.notes.filter(function (n) { return n.due === d; }).
 function find(id, list) { return (list || S.notes).filter(function (n) { return n.id === id; })[0]; }
 function ids(list) { return list.map(function (n) { return n.id; }); }
 function many(c) { return c + (c === 1 ? ' word' : ' words'); }
-function remove(which, done) { // to Unspoken words, or with done to Established words
+function remove(which, done, over) { // to Unspoken words, with done to Established words, with over too to Transferred words
   which.forEach(function (id) {
     var n = find(id); if (!n) return;
     S.notes.splice(S.notes.indexOf(n), 1);
-    var g = tidy(n); g.cut = Date.now(); if (done) g.done = 1; S.gone.push(g);
+    var g = tidy(n); g.cut = Date.now(); if (done) g.done = 1; if (over) g.over = 1; S.gone.push(g);
   });
   save();
 }
@@ -308,10 +310,15 @@ function marks() {
   b.textContent = ''; if (!picked) return;
   b.appendChild(el('b', '', list.length + ' chosen'));
   if (shelf) {
-    b.appendChild(btn('btn green', 'Restore', function () { bring(list, here); }));
+    b.appendChild(btn('btn', 'Restore', function () { bring(list, here); }));
+    b.appendChild(btn('btn yellow', 'Move', function () { moveMenu(list, shelf, here); }));
     b.appendChild(btn('btn red', 'Delete', function () { discard(list, here); }));
     b.appendChild(btn('btn', 'Cancel', unpick)); return;
   }
+  b.appendChild(btn('btn green', 'Establish', function () {
+    var go = here; unpick(); remove(list, true); go();
+    toast(many(list.length) + ' moved to Established words', function () { restore(list); go(); });
+  }));
   b.appendChild(btn('btn blue', 'Move', function () {
     var go = here;
     pick(null, function (d) { var undo = move(list, d); go(); toast(many(list.length) + ' moved to ' + long(d), function () { undo(); go(); }); }, go);
@@ -323,7 +330,7 @@ function marks() {
   b.appendChild(btn('btn', 'Cancel', unpick));
 }
 function unpick() { picked = null; marks(); }
-var shelf = ''; // the folder that is open: 'done', 'gone' or none
+var shelf = ''; // the folder that is open: a name in FOLDERS, or none
 var here = null; // shows again the view that the words were picked in
 
 // "Are you sure?", on top of whatever is open
@@ -676,24 +683,61 @@ function dayScreen(d, from) { // from: 1 when it comes in from the right, -1 fro
   here = again; keys = function (e) { if (e.key === 'Escape') close(); else if (e.key === 'ArrowLeft') turn(-1); else if (e.key === 'ArrowRight') turn(1); };
 }
 
-// ---- the two folders: Established words (done, or arrived in Number Your Days) and Unspoken words (deleted, kept for 30 days)
-function inFolder(done) { return S.gone.filter(function (n) { return !!n.done === done; }).sort(function (a, b) { return b.cut - a.cut; }); }
-function folder(done) {
-  var s = screen('bin'), l = inFolder(done), t = today(), monday = plus(t, -wd(t));
-  function again() { folder(done); }
-  bar(s, done ? 'Established words' : 'Unspoken words', btn('btn', 'Back', help));
-  here = again; shelf = done ? 'done' : 'gone'; keys = function (e) { if (e.key === 'Escape') { if (picked) unpick(); else help(); } };
-  if (!l.length) { s.appendChild(el('div', 'empty', done ? 'No established words yet. Words that are fulfilled, or became an action item, come here.' : 'There are no unspoken words. Words that did not get done and were deleted come here for 30 days.')); return; }
-  function since(d) { return l.filter(function (n) { return ymd(new Date(n.cut)) >= d; }).length; }
-  s.appendChild(el('p', 'tally', done ? 'Today ' + since(t) + '  ·  This week ' + since(monday) + '  ·  All ' + l.length : many(l.length) + ', each emptied by itself after 30 days'));
+// ---- the folders: fulfilled words, words that arrived in Number Your Days, and deleted words, which did not get done
+var FOLDERS = {
+  done: { name: 'Established words', color: 'green', clear: 'Clear established words', none: 'No established words yet. Words that are fulfilled, or became an action item, come here.' },
+  over: { name: 'Transferred words', color: 'yellow', clear: 'Clear transferred words', none: 'No transferred words yet. Words that arrive in Number Your Days come here.' },
+  gone: { name: 'Unspoken words', color: 'blue', clear: 'Delete all', none: 'There are no unspoken words. Words that did not get done and were deleted come here for 30 days.' }
+};
+function where(n) { return !n.done ? 'gone' : n.over ? 'over' : 'done'; }
+function inFolder(key) { return S.gone.filter(function (n) { return where(n) === key && !n.wiped; }).sort(function (a, b) { return b.cut - a.cut; }); }
+function refile(list, key, go) { // from one folder to another
+  var was = [];
+  function put(g, k) { delete g.done; delete g.over; if (k !== 'gone') g.done = 1; if (k === 'over') g.over = 1; }
+  list.forEach(function (id) { var g = find(id, S.gone); if (!g) return; was.push([id, where(g), g.cut]); put(g, key); g.cut = Date.now(); });
+  save(); go();
+  toast(many(list.length) + ' moved to ' + FOLDERS[key].name, function () { was.forEach(function (x) { var g = find(x[0], S.gone); if (g) { put(g, x[1]); g.cut = x[2]; } }); save(); go(); });
+}
+function tally() { // every completed word, also the cleared ones: all, today, this week, this month
+  var t = today(), from = ['', t, plus(t, -wd(t)), monthStart(t)], c = [0, 0, 0, 0];
+  S.gone.forEach(function (n) { if (where(n) !== 'done') return; var d = ymd(new Date(n.cut)); from.forEach(function (f, i) { if (d >= f) c[i]++; }); });
+  return c;
+}
+function score() {
+  var c = tally(), b = el('div', 'score');
+  b.appendChild(el('b', '', String(c[0]))); b.appendChild(el('span', '', c[0] === 1 ? 'word completed' : 'words completed'));
+  b.appendChild(el('small', '', 'Today ' + c[1] + '  \u00b7  This week ' + c[2] + '  \u00b7  This month ' + c[3]));
+  return b;
+}
+function others(key) { return ['done', 'over', 'gone'].filter(function (k) { return k !== key; }); }
+function moveMenu(list, key, go) {
+  var s = $('pop'), box = el('div', 'box ask');
+  function shut() { s.textContent = ''; s.className = ''; renew(); }
+  s.setAttribute('aria-label', 'Move to which folder?');
+  box.appendChild(el('h2', '', 'Move ' + many(list.length) + ' to'));
+  others(key).forEach(function (k) { box.appendChild(btn('btn ' + FOLDERS[k].color, FOLDERS[k].name, function () { shut(); refile(list, k, go); })); });
+  box.appendChild(btn('btn', 'Cancel', shut));
+  s.textContent = ''; s.appendChild(box); s.className = 'on';
+  s.onclick = function (e) { if (e.target === s) shut(); };
+  s.onkeydown = function (e) { e.stopPropagation(); if (e.key === 'Escape') shut(); };
+}
+function folder(key) {
+  var F = FOLDERS[key], done = key !== 'gone', s = screen('bin'), l = inFolder(key);
+  function again() { folder(key); }
+  bar(s, F.name, btn('btn', 'Back', help));
+  here = again; shelf = key; keys = function (e) { if (e.key === 'Escape') { if (picked) unpick(); else help(); } };
+  if (key === 'done') s.appendChild(score());
+  if (!l.length) { s.appendChild(el('div', 'empty', F.none)); return; }
+  if (key === 'over') s.appendChild(el('p', 'tally', many(l.length) + ' in your schedule. Once one is completed, move it to Established words.'));
+  if (!done) s.appendChild(el('p', 'tally', many(l.length) + ', each emptied by itself after 30 days'));
   s.appendChild(el('p', 'say', 'Tap a word to open it. Hold one down to choose several.'));
   var row = el('div', 'two');
-  row.appendChild(btn('btn red', done ? 'Clear established words' : 'Delete all', function () {
-    sure('All ' + many(l.length) + ' in this folder will be gone for good.' + (done ? waits(l) : ''), done ? 'Yes, clear them' : 'Yes, delete all', function () { wipe(ids(l), again); });
+  row.appendChild(btn('btn red', F.clear, function () {
+    sure('All ' + many(l.length) + ' in this folder will be gone for good.' + (key === 'done' ? ' Your tally stays.' : '') + (done ? waits(l) : ''), done ? 'Yes, clear them' : 'Yes, delete all', function () { wipe(ids(l), again); });
   }));
   s.appendChild(row);
   var w = el('div', 'list'), got = arrived();
-  l.forEach(function (n) { var x = slot(n, function () { lookIn(n, again); }); x.appendChild(el('small', 'left', about(n, got))); w.appendChild(x); });
+  l.forEach(function (n) { var x = slot(n, function () { lookIn(n, key, again); }); x.appendChild(el('small', 'left', about(n, got))); w.appendChild(x); });
   s.appendChild(w); marks();
 }
 function about(n, got) {
@@ -707,10 +751,15 @@ function waits(l) { // a warning when a word would leave before its app has it
   var got = arrived(), c = l.filter(function (n) { return n.done && pending(n, got).length; }).length;
   return c ? ' ' + many(c) + (c === 1 ? ' has' : ' have') + ' not reached ' + (c === 1 ? 'its' : 'their') + ' app yet and will leave the transfer code.' : '';
 }
-function lookIn(n, back) {
+function lookIn(n, key, back) {
   var s = screen('look'), c = note(n, 'div', true), w = el('div', 'ways');
-  bar(s, '', btn('btn', 'Back', back)); size(c, .58); c.classList.add('grow'); s.appendChild(c);
-  w.appendChild(btn('btn green', 'Restore', function () { bring([n.id], back); }));
+  bar(s, '', btn('btn', 'Back', back)); size(c, .46); c.classList.add('grow'); s.appendChild(c);
+  others(key).forEach(function (k) {
+    var b = btn('btn ' + FOLDERS[k].color, 'Move to', function () { refile([n.id], k, back); });
+    b.appendChild(el('small', '', FOLDERS[k].name)); w.appendChild(b);
+  });
+  s.appendChild(w); w = el('div', 'ways');
+  w.appendChild(btn('btn', 'Restore', function () { bring([n.id], back); }));
   w.appendChild(btn('btn red', 'Delete', function () { discard([n.id], back); })); s.appendChild(w);
   s.onclick = function (e) { if (e.target === s) back(); };
   keys = function (e) { if (e.key === 'Escape') back(); };
@@ -727,12 +776,17 @@ function bring(list, go) { // back to its day. A word that had arrived gets a ne
 // Deleting in a folder is for good. A fulfilled word never goes to Unspoken words, since those did not get done.
 function discard(list, go) {
   var l = S.gone.filter(function (n) { return list.indexOf(n.id) >= 0; });
-  sure(many(l.length) + ' will be gone for good.' + waits(l), 'Yes, delete', function () { wipe(list, go); });
+  sure(many(l.length) + ' will be gone for good.' + (l.length && where(l[0]) === 'done' ? ' Your tally stays.' : '') + waits(l), 'Yes, delete', function () { wipe(list, go); });
 }
 function wipe(list, go) {
   var was = S.gone.filter(function (n) { return list.indexOf(n.id) >= 0; });
-  S.gone = S.gone.filter(function (n) { return list.indexOf(n.id) < 0; }); save(); go();
-  toast(many(list.length) + ' deleted for good', function () { was.forEach(function (n) { if (!find(n.id) && !find(n.id, S.gone)) S.gone.push(n); }); save(); go(); });
+  S.gone = S.gone.filter(function (n) { return list.indexOf(n.id) < 0; });
+  was.forEach(function (n) { if (where(n) === 'done') S.gone.push({ id: n.id, text: '', day: n.day, due: n.day, n: n.n, cut: n.cut, done: 1, wiped: 1 }); });
+  save(); go();
+  toast(many(list.length) + ' deleted for good', function () {
+    S.gone = S.gone.filter(function (n) { return !(n.wiped && list.indexOf(n.id) >= 0); });
+    was.forEach(function (n) { if (!find(n.id) && !find(n.id, S.gone)) S.gone.push(n); }); save(); go();
+  });
 }
 function clearAll() {
   var l = ids(S.notes);
@@ -762,14 +816,18 @@ function pending(n, got) { // what of a word has not reached its app
 }
 function marked() { // also established words, until their app has them
   var got = arrived();
-  return S.notes.concat(inFolder(true)).filter(function (n) { return pending(n, got).length; }).sort(order);
+  return S.notes.concat(S.gone.filter(function (n) { return n.done; })).filter(function (n) { return pending(n, got).length; }).sort(order);
 }
-function arrivals() { // words that reached Number Your Days leave their day for Established words
+function arrivals() { // words that reached Number Your Days leave their day for Transferred words
   var got = arrived(), l = ids(S.notes.filter(function (n) { return n.kind && pending(n, got).indexOf(TYPE[n.kind]) < 0; }));
   if (!l.length) return false;
-  remove(l, true);
-  toast(many(l.length) + ' arrived in Number Your Days. Find ' + (l.length === 1 ? 'it' : 'them') + ' in the Menu, under Established words.');
+  remove(l, true, true);
+  toast(many(l.length) + ' arrived in Number Your Days. Find ' + (l.length === 1 ? 'it' : 'them') + ' in the Menu, under Transferred words.');
   return true;
+}
+if (!S.sorted) { // for a short time arrived words went to Established words: sort those once
+  S.gone.forEach(function (n) { if (n.done && n.kind && pending(n, arrived()).indexOf(TYPE[n.kind]) < 0) n.over = 1; });
+  S.sorted = 1; if (S.gone.length) save();
 }
 function landed() { // coming back from Number Your Days, also onto a review that is still open
   var l = $('layer');
@@ -807,7 +865,7 @@ function transfer(s) { // the button, and under it the two links once the code i
       var by = {}, say = [];
       p.items.forEach(function (x) { by[x.type] = (by[x.type] || 0) + 1; });
       [['transaction', 'transaction'], ['event', 'event'], ['todo', 'to-do'], ['timelog', 'time log']].forEach(function (x) { if (by[x[0]]) say.push(by[x[0]] + ' ' + x[1] + (by[x[0]] > 1 ? 's' : '')); });
-      links('Code copied: ' + say.join(', ') + '.' + (p.items.length > (by.transaction || 0) ? ' Words that arrive in Number Your Days move to Established words.' : '') + (by.transaction ? ' Transactions stay ready until Count the Cost opens.' : ''));
+      links('Code copied: ' + say.join(', ') + '.' + (p.items.length > (by.transaction || 0) ? ' Words that arrive in Number Your Days move to Transferred words.' : '') + (by.transaction ? ' Transactions stay ready until Count the Cost opens.' : ''));
     }, function () {
       var t = el('textarea'); t.value = code; t.readOnly = true; t.setAttribute('aria-label', 'Transfer code'); out.appendChild(t);
       links('Hold the text in the box and tap Copy.'); t.focus(); t.setSelectionRange(0, code.length);
@@ -827,6 +885,7 @@ function review() {
       var e = el('div', 'end');
       e.appendChild(el('p', '', all.length ? 'All reviewed. Now go and keep your word.' : 'Nothing to review right now.'));
       e.appendChild(el('small', '', '“Let your ‘Yes’ be ‘Yes’ and your ‘No’ be ‘No.’” Matthew 5:37'));
+      if (tally()[0]) e.appendChild(score());
       e.appendChild(btn('btn green', 'Finish', function () { hush(); close(); })); transfer(e); s.appendChild(e);
       keys = function (k) { if (k.key === 'Escape') close(); };
       return;
@@ -923,11 +982,14 @@ function help() {
   function h(x) { s.appendChild(el('h2', '', x)); }
   function p(x) { s.appendChild(el('p', '', x)); }
   function ol(a) { var o = el('ol'); a.forEach(function (x) { o.appendChild(el('li', '', x)); }); s.appendChild(o); }
+  if (tally()[0]) s.appendChild(score());
   var mine = el('div', 'two');
-  [['green', 'Established words', true], ['blue', 'Unspoken words', false]].forEach(function (x) {
-    var c = inFolder(x[2]).length; mine.appendChild(btn('btn ' + x[0], x[1] + (c ? ' (' + c + ')' : ''), function () { folder(x[2]); }));
+  ['done', 'over', 'gone'].forEach(function (k, i) {
+    var c = inFolder(k).length, f = FOLDERS[k];
+    if (i === 2) { s.appendChild(mine); mine = el('div', 'two'); }
+    mine.appendChild(btn('btn ' + f.color, f.name + (c ? ' (' + c + ')' : ''), function () { folder(k); }));
   });
-  s.appendChild(mine); mine = el('div', 'two'); mine.appendChild(btn('btn red', 'Clear all words', clearAll)); s.appendChild(mine);
+  mine.appendChild(btn('btn red', 'Clear all words', clearAll)); s.appendChild(mine);
   h('How it works');
   ol(['In the morning, open it and look at your day.', 'All day, tap Add word when something happens or you say you will do something.', 'In the evening, tap Review. Put each word in your schedule and swipe right when it is done, or swipe left and choose the day it matters.']);
   p('A word you haven’t reviewed stays on the board until you do. “2 of 5” means the second of five words made that day.');
@@ -936,9 +998,10 @@ function help() {
   p('In the review, tap Transfer to copy all your marked words as one code for Count the Cost and Number Your Days.');
   h('Move and delete');
   p('Tap a word to establish, move or delete it. Hold a word down to choose several at once. To write a word for another day, tap that day in the calendar, then Add word. There, swipe left for the next day, or right for the day before.');
-  h('Two folders');
-  p('Established words are fulfilled: they happened, or became an action item. They are words you swiped right in Review, words where you tapped Establish, and words that arrived in Number Your Days. They stay until you clear them.');
-  p('Unspoken words did not get done and were deleted. They stay for 30 days. In both, tap a word to open it, or hold one down to choose several, then restore or delete them.');
+  h('Three folders');
+  p('Established words are fulfilled: they happened, or became an action item. They are words you swiped right in Review and words where you tapped Establish. The tally counts every one, also after you clear the folder.');
+  p('Transferred words are in Number Your Days, and not completed yet. Once one is, move it to Established words.');
+  p('Unspoken words did not get done and were deleted. They stay for 30 days. In each folder, tap a word to open it, or hold one down to choose several. Then move them to another folder, restore them to their day, or delete them.');
   h('Keep a copy');
   p(SaveCode.inside('wordkeeper') ? 'WordKeeper saves itself in the CIM App after every change. You don’t need to tap anything.' : 'Open WordKeeper in the CIM App and it saves itself after every change.');
   p(SaveCode.inside('wordkeeper') ? 'Your words are in the app, on this phone only. In case you ever lose or change your phone, tap Save progress there and keep the code it copies. It holds your words, so share it only with someone who may read them.' : 'To bring the words from here into that app, tap Save my progress, then tap Restore progress in the app. What you copy holds your words, so share it only with someone who may read them.');

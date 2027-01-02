@@ -158,9 +158,9 @@ textarea::placeholder{color:#1d1b2e;opacity:.6}
 .picked .note{outline:4px solid #3557e0;outline-offset:-1px;box-shadow:none}
 .picked .sq:after{content:'\2713';position:absolute;z-index:1;top:50%;left:50%;width:40px;height:40px;margin:-20px 0 0 -20px;border-radius:20px;background:#3557e0;color:#fff;font:800 24px/40px sans-serif;text-align:center;pointer-events:none}
 #sel{display:none;position:fixed;z-index:7;left:0;right:0;bottom:0;align-items:center;max-width:560px;margin:0 auto;background:#fff;border-top:3px solid #1d1b2e;padding:10px 6px calc(12px + env(safe-area-inset-bottom))}
-#sel.on{display:flex}#sel b{flex:none;padding:0 4px;font-size:15px}#sel .btn{margin:0 3px;padding:4px 2px;font-size:16px;min-height:46px}
+#sel.on{display:flex;flex-wrap:wrap}#sel b{width:100%;text-align:center;padding-bottom:6px;font-size:15px}#sel .btn{margin:0 3px;padding:4px 2px;font-size:15px;min-height:46px}
 #pop .ask{height:auto;padding:18px 14px 6px;text-align:center}.ask h2{font:28px/1.1 Hand,"Chalkboard SE",cursive;margin-bottom:8px}#pop .ask .btn{margin:12px 4px 4px}
-.tally{text-align:center;font-weight:700;font-size:17px;margin-bottom:4px}.bin .two{padding-bottom:12px}.oneday{overflow-x:hidden;touch-action:pan-y}.next .list,.next .empty{animation:next .18s ease-out}.prev .list,.prev .empty{animation:prev .18s ease-out}@keyframes next{from{transform:translateX(60%);opacity:0}}@keyframes prev{from{transform:translateX(-60%);opacity:0}}.bin .say{margin:0 auto 12px}
+.score{text-align:center;margin:0 auto 14px;font-weight:700;font-size:18px}.score b{display:inline-block;margin-right:8px;font:46px/1 Hand,"Chalkboard SE",cursive;vertical-align:-6px}.end .score small,.score small{display:block;margin:4px 0 0;font-size:15px;font-weight:600}.end .score{margin-bottom:20px}.tally{text-align:center;font-weight:700;font-size:17px;margin-bottom:4px}.bin .two{padding-bottom:12px}.oneday{overflow-x:hidden;touch-action:pan-y}.next .list,.next .empty{animation:next .18s ease-out}.prev .list,.prev .empty{animation:prev .18s ease-out}@keyframes next{from{transform:translateX(60%);opacity:0}}@keyframes prev{from{transform:translateX(-60%);opacity:0}}.bin .say{margin:0 auto 12px}
 .left{display:block;text-align:center;font-size:13px;font-weight:600;padding-top:5px}
 /* transfer */
 .reviewing{overflow-y:auto}
