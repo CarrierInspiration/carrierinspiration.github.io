@@ -1,7 +1,7 @@
 // Opens from the phone's saved copy, then fetches a newer one for next time.
 // Raise the number in CACHE with every change, so phones notice it.
 // Other apps on this website keep their own caches, so only "count-the-cost-" ones are touched.
-const CACHE = 'count-the-cost-v1';
+const CACHE = 'count-the-cost-v2';
 const FILES = ['./', 'app.css', 'core.js', 'icons.js', 'app.js', '../number-your-days/fredoka.woff2', '../wordkeeper/hand.woff2', '../app/ministry-logo.png', '../app/count-the-cost.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE)

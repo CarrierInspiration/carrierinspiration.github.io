@@ -364,7 +364,7 @@ html, body {
   flex-shrink: 0;
 }
 .budget-head .segmented { margin: 0 6px; }
-.budget-head .segmented button { padding: 5px 14px; font-size: 13px; }
+.budget-head .segmented button { padding: 5px 11px; font-size: 13px; }
 
 .left-status {
   text-align: center;
@@ -947,3 +947,15 @@ button, .tx-card, .cat-head, .item-left, .split-handle { -webkit-user-select: no
 .toast { width: max-content; }
 .scroll-list { padding-top: 9px; }
 .mini-key { font: 600 11.5px var(--font-ui); color: var(--muted); margin-top: 6px; }
+.item-share { text-align: right; flex-shrink: 0; }
+.item-share b { display: block; font: 700 15px var(--font-ui); }
+.item-share small { display: block; font: 500 11.5px var(--font-ui); color: var(--muted); }
+.went-row { display: block; width: 100%; text-align: left; background: none; border: 0; padding: 7px 0; color: var(--ink); cursor: pointer; }
+.went-row .bar-track { margin-top: 4px; }
+.went-top { display: flex; justify-content: space-between; font: 700 13.5px var(--font-ui); }
+.went-top span:first-child { margin-right: 8px; }
+.went-note { font: 500 11.5px var(--font-ui); color: var(--muted); margin-top: 3px; }
+.went-items { border-left: 3px solid var(--toggle-track); padding-left: 10px; margin-bottom: 6px; }
+.went-item { display: flex; justify-content: space-between; font: 500 13px var(--font-ui); padding: 4px 0; }
+.went-item span:first-child { margin-right: 8px; }
+.went-sum { font: 700 13px var(--font-ui); border-top: 1.5px solid #ebe6d8; margin-top: 6px; padding-top: 8px; }

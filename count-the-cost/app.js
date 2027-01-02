@@ -91,6 +91,19 @@
     return w + (c ? '.' + (c < 10 ? '0' : '') + c : '');
   }
 
+  function pct(part, whole) { // '12.5%'. Small parts never read as nothing.
+    if (!(whole > 0) || !part) return '0%';
+    var v = Math.round(Math.abs(part) / whole * 1000) / 10;
+    return (part < 0 ? '\u2212' : '') + (v ? v : 'under 0.1') + '%';
+  }
+
+  function shareBar(part, whole, color) { // how big a part is of everything
+    var t = el('div', 'bar-track'), f = el('div', 'bar-fill');
+    f.style.width = (whole > 0 ? Math.min(100, Math.max(0, part / whole * 100)) : 0) + '%'; f.style.backgroundColor = color;
+    t.setAttribute('aria-hidden', 'true'); t.appendChild(f);
+    return t;
+  }
+
   function daysCount(p) {
     return Math.round((parseYMD(p.to) - parseYMD(p.from)) / 864e5) + 1;
   }
@@ -106,6 +119,8 @@
   var uiDay = '';
   var uiMonth = '';
   var uiSheet = 0; // 0..split-1, or 'all'
+  var pctSheet = 'all'; // the Percent view starts with the whole month
+  var wentOpen = {}; // categories that are open in "Where the money went"
   var cmpView = 'day';
   var cmpDay = '';
   var birdMode = '6'; // '3','6','12','year','custom'
@@ -425,7 +440,8 @@
     var b = Cost.budget(uiMonth);
     var sheets = Cost.sheets(uiMonth, b.split);
     if (uiSheet !== 'all' && uiSheet >= sheets.length) uiSheet = 0;
-    var activeSheet = sheets.length === 1 ? 0 : uiSheet;
+    if (pctSheet !== 'all' && pctSheet >= sheets.length) pctSheet = 'all';
+    var isPct = planView === 'percent', activeSheet = sheets.length === 1 ? 0 : (isPct ? pctSheet : uiSheet);
 
     document.getElementById('planDateLine').textContent = fmtMonth(uiMonth);
 
@@ -433,6 +449,13 @@
     var leftEl = document.getElementById('leftStatus');
     if (planView === 'budget') {
       showLeft(leftObj);
+    } else if (isPct) {
+      // Every percentage is a part of the planned income, or of everything planned while there is no income yet.
+      var base = leftObj.income || leftObj.out;
+      leftEl.className = 'left-status tabular ' + (!base || leftObj.left > 0 ? 'wait' : leftObj.left < 0 ? 'over' : 'good');
+      leftEl.textContent = !base ? 'Fill in your budget first' : !leftObj.income ? 'How everything planned is shared' :
+        leftObj.left < 0 ? pct(leftObj.out, base) + ' planned, more than comes in' : pct(leftObj.out, base) + ' planned, ' + pct(leftObj.left, base) + ' left to budget';
+      document.getElementById('budgetSubtotals').textContent = !base ? 'Then see what part each item takes.' : '100% is ' + Cost.show(base) + (leftObj.income ? ', your planned income' : ', everything planned');
     } else {
       var avgView = Cost.S.ui.avgView || 'week';
       var nDays = Cost.daysIn(uiMonth);
@@ -447,18 +470,18 @@
 
     var chips = document.getElementById('sheetChips');
     chips.innerHTML = '';
-    if (planView === 'budget' && sheets.length > 1) {
+    if ((planView === 'budget' || isPct) && sheets.length > 1) {
       chips.classList.remove('hidden');
       sheets.forEach(function (s, idx) {
         var lbl = sheets.length === 2 ? (idx === 0 ? '1st half' : '2nd half') : ('Week ' + (idx + 1));
         var c = el('button', 'chip' + (activeSheet === idx ? ' active' : ''), lbl);
         c.type = 'button';
-        c.onclick = function () { uiSheet = idx; renderBottomHalf(); };
+        c.onclick = function () { if (isPct) pctSheet = idx; else uiSheet = idx; renderBottomHalf(); };
         chips.appendChild(c);
       });
       var allChip = el('button', 'chip' + (activeSheet === 'all' ? ' active' : ''), 'Whole month');
       allChip.type = 'button';
-      allChip.onclick = function () { uiSheet = 'all'; renderBottomHalf(); };
+      allChip.onclick = function () { if (isPct) pctSheet = 'all'; else uiSheet = 'all'; renderBottomHalf(); };
       chips.appendChild(allChip);
     } else if (planView === 'averages') {
       chips.classList.remove('hidden');
@@ -542,7 +565,7 @@
         var m2 = avgView2 === 'day' ? 1/nd : (avgView2 === 'week' ? 7/nd : (avgView2 === 'half' ? 0.5 : 1));
         dispCatSum = catSum * m2;
       }
-      var catTotal = el('span', 'cat-total tabular', Cost.show(dispCatSum));
+      var catTotal = el('span', 'cat-total tabular', isPct ? pct(catSum, base) : Cost.show(dispCatSum));
       right.appendChild(catTotal);
       var isFold = !!foldedCats[cat.id];
       var foldBtn = el('button', 'cat-fold', isFold ? '\u25b8' : '\u25be');
@@ -609,6 +632,11 @@
             });
             inputRefs.push(inp);
             top.appendChild(inp);
+          } else if (isPct) {
+            var sh = el('div', 'item-share tabular');
+            sh.appendChild(el('b', '', pct(plannedVal, base)));
+            sh.appendChild(el('small', '', Cost.show(plannedVal)));
+            top.appendChild(sh);
           } else if (planView === 'budget' && activeSheet === 'all') {
             top.appendChild(el('div', 'item-readonly tabular', Cost.show(plannedVal)));
           } else {
@@ -622,6 +650,11 @@
           if (planView === 'budget') {
             var ub = usedBar(it, cat, plannedVal, actualByItem[it.id] || 0);
             if (ub) row.appendChild(ub);
+          } else if (isPct) {
+            if (plannedVal > 0) {
+              row.appendChild(shareBar(plannedVal, base, cat.color));
+              if (plannedVal < catSum && cat.kind !== 'income') row.appendChild(el('div', 'item-pace tabular', pct(plannedVal, catSum) + ' of ' + cat.name));
+            }
           } else if (planView === 'averages' && sheets.length > 1) {
             var vals = sheets.map(function (s, si) { return arr[si] || 0; });
             var differs = vals.some(function (v) { return v !== vals[0]; });
@@ -1620,6 +1653,7 @@
     var ol = document.createElement('ol');
     [
       'Before the month starts, give every coin a job until Left to budget is 0.',
+      'Tap Percent to see what part of your income each item and category takes.',
       'Write down real income and expenses as they happen.',
       'Tap Compare to see whether you are keeping to the plan.',
       'Check Bird\u2019s-eye across months to see if things are getting better.'
@@ -1758,7 +1792,7 @@
     var showAll = !!cmpShowAllMap[keyName];
     var shown = showAll ? entries : entries.slice(0, 6);
     var card = el('div', 'chart-card');
-    card.appendChild(el('div', 'chart-title', 'Spending by category'));
+    card.appendChild(el('div', 'chart-title', 'Each category, next to its plan'));
     shown.forEach(function (e) {
       card.appendChild(makeCmpBar(e.cat.name, e.planned, e.actual, e.cat.color, { good: e.cat.kind === 'saving' }));
     });
@@ -1768,6 +1802,49 @@
       tog.onclick = function () { cmpShowAllMap[keyName] = !showAll; renderCompare(); };
       card.appendChild(tog);
     }
+    return card;
+  }
+
+  // What really went out, bills too, as parts of 100%. Tap a category to see its items.
+  // plan: the comparison of the same days, to put the planned part next to it; leave it out for days shorter than a budget sheet.
+  function makeWentCard(periods, plan) {
+    var cats = {}, all = 0, inn = 0;
+    periods.forEach(function (p) {
+      var t = Cost.totals(p); all += t.out + t.saving; inn += t.income;
+      Cost.inPeriod(p).forEach(function (x) {
+        if (x.amount === null) return;
+        var c = Cost.catOf(x.item), v = c ? Cost.valueOf(x) : x.amount; if (c ? c.kind === 'income' : x.sign === '+') return;
+        var k = c ? c.id : '', g = cats[k] = cats[k] || { id: k, name: c ? c.name : 'No budget item yet', color: c ? c.color : '#5c584e', sum: 0, items: {} };
+        g.sum += v; if (c) g.items[x.item] = (g.items[x.item] || 0) + v;
+      });
+    });
+    if (all <= 0) return null;
+    var planAll = plan ? plan.out.planned + plan.saving.planned : 0;
+    var card = el('div', 'chart-card');
+    card.appendChild(el('div', 'chart-title', 'Where the money went'));
+    card.appendChild(el('div', 'went-note tabular', '100% is ' + Cost.show(all) + ', everything that went out. Tap a category to see its items.'));
+    Object.keys(cats).map(function (k) { return cats[k]; }).sort(function (a, b) { return b.sum - a.sum; }).forEach(function (g) {
+      var ids = Object.keys(g.items).sort(function (a, b) { return g.items[b] - g.items[a]; }), open = !!wentOpen[g.id];
+      var row = el(ids.length ? 'button' : 'div', 'went-row'), top = el('div', 'went-top tabular');
+      top.appendChild(el('span', '', (ids.length ? (open ? '\u25be ' : '\u25b8 ') : '') + g.name));
+      top.appendChild(el('span', '', pct(g.sum, all) + ' \u00b7 ' + Cost.show(g.sum)));
+      row.appendChild(top); row.appendChild(shareBar(g.sum, all, g.color));
+      if (planAll > 0) row.appendChild(el('div', 'went-note tabular', 'The plan was ' + pct(plan.cats[g.id] ? plan.cats[g.id].planned : 0, planAll)));
+      if (ids.length) {
+        row.type = 'button'; row.setAttribute('aria-expanded', String(open));
+        row.onclick = function () { wentOpen[g.id] = !open; var b = document.getElementById('cmpBody'), y = b.scrollTop; renderCompare(); b.scrollTop = y; };
+      }
+      card.appendChild(row);
+      if (!open || !ids.length) return;
+      var box = el('div', 'went-items');
+      ids.forEach(function (i) {
+        var r = el('div', 'went-item tabular');
+        r.appendChild(el('span', '', Cost.item(i).name)); r.appendChild(el('strong', '', pct(g.items[i], all) + ' \u00b7 ' + Cost.show(g.items[i])));
+        box.appendChild(r);
+      });
+      card.appendChild(box);
+    });
+    if (inn > 0) card.appendChild(el('div', 'went-sum tabular', 'That is ' + pct(all, inn) + ' of the ' + Cost.show(inn) + ' that came in.'));
     return card;
   }
 
@@ -1841,6 +1918,9 @@
       c2.appendChild(makeMiniDayBars(last7, cmp.out.planned));
       body.appendChild(c2);
 
+      var wgD = makeWentCard([p]);
+      if (wgD) body.appendChild(wgD);
+
       var bc = makeBillsCard(cmpDay);
       if (bc) body.appendChild(bc);
 
@@ -1859,6 +1939,9 @@
       wCard.appendChild(makeCmpBar('Days passed', totalD, passedD, '#89ccf4', { text: passedD + ' of ' + totalD }));
       wCard.appendChild(makeCmpBar(cmp.whole ? 'Money used, with bills' : 'Money used', cmp.out.planned, cmp.out.actual, '#f7aa4c'));
       body.appendChild(wCard);
+
+      var wgW = makeWentCard([p], cmp.whole ? cmp : null);
+      if (wgW) body.appendChild(wgW);
 
       var ccW = makeCatCompareCard(cmp, 'week');
       if (ccW) body.appendChild(ccW);
@@ -1894,6 +1977,9 @@
       }
       body.appendChild(pCard);
       if (!W) { var bcH = makeBillsCard(p.from); if (bcH) body.appendChild(bcH); }
+
+      var wgM = makeWentCard([p], cmp.whole ? cmp : null);
+      if (wgM) body.appendChild(wgM);
 
       var ccM = makeCatCompareCard(cmp, cmpView);
       if (ccM) body.appendChild(ccM);
@@ -1999,11 +2085,14 @@
         var mLbl = fmtMonthShort(l.month);
         incCard.appendChild(makeCmpBar(mLbl + ' in', 0, l.income, '#98da6b', { scale: most, text: Cost.show(l.income) }));
         incCard.appendChild(makeCmpBar(mLbl + ' out', 0, l.out, '#f7aa4c', { scale: most, text: Cost.show(l.out) }));
-        var leftP = el('div', 'tabular ' + (l.left >= 0 ? 'good' : 'over'), 'Left over: ' + showMoneySigned(l.left, true));
+        var leftP = el('div', 'tabular ' + (l.left >= 0 ? 'good' : 'over'), 'Left over: ' + showMoneySigned(l.left, true) + (l.income > 0 ? ' (' + pct(l.left, l.income) + ' of income)' : ''));
         leftP.style.fontSize = '12px'; leftP.style.fontWeight = '700'; leftP.style.marginBottom = '10px';
         incCard.appendChild(leftP);
       });
       body.appendChild(incCard);
+
+      var wgB = makeWentCard(lines.map(function (l) { return Cost.period('month', l.month + '-01'); }));
+      if (wgB) body.appendChild(wgB);
 
       var okCount = lines.filter(function (l) { return l.within; }).length;
       var wCard = el('div', 'chart-card');
