@@ -442,23 +442,17 @@
 {
 "id": "film-teach",
 "title": "Video: How to teach a child to read",
-"line": "A short video that shows a grown-up how to teach a child to read with SpelldaSpeech.",
+"line": "Live in SpelldaSpeech, on the Stories page, in the box for parents.",
 "img": "story.jpg",
 "video": true,
 "who": "claude",
-"doing": true,
+"done": "2027-01-02",
 "links": [
 [
-"See the page it goes on",
-"../education/#spelldaspeech"
+"Go to the video",
+"../spelldaspeech/#parents"
 ]
-],
-"about": {
-"why": "Your SpelldaSpeech tour video tells people this one is coming soon.",
-"you": "Read the script and say what you would do differently.",
-"claude": "Claude writes a script for you to read. The video gets made only after you say yes to the script.",
-"end": "A video for your education page that any parent or teacher can follow."
-}
+]
 },
 {
 "id": "film-button",
