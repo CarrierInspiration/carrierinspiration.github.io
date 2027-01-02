@@ -21,8 +21,13 @@ const COLORS = [
   { id: "blue",   hex: "#89ccf4" },
   { id: "yellow", hex: "#f6dc58" },
   { id: "pink",   hex: "#f497c1" },
-  { id: "purple", hex: "#c4a2f5" }
+  { id: "purple", hex: "#c4a2f5" },
+  { id: "cream",  hex: "#f5f3ed" }
 ];
+const DAY_COLORS = ["cream", "yellow", "pink", "green", "blue", "orange", "purple"]; // Sunday to Saturday, as in WordKeeper
+function dayColor(dateStr) {
+  return DAY_COLORS[parseDateStr(dateStr).getDay()];
+}
 
 const ALARM_OPTIONS = [
   { value: 0,    label: "At start time" },
@@ -109,7 +114,70 @@ function getRepeatSummary(rec) {
     const names = ["", "1st", "2nd", "3rd", "4th", "Last"];
     return `${names[rec.nth] || "3rd"} ${DAYS_SHORT[rec.weekday]}`;
   }
+  if (rec.type === "custom") return describeCustom(rec, true);
   return "";
+}
+
+// ---- Custom repeats: { type: "custom", unit: "day" | "week" | "month", every: 1, ... , times: [] }
+// week: weekdays [0-6]. month: by "date" with monthdays [1-31, 32 for the last day], or by "weekday" with nth ["3-4"] for the 3rd Thursday (5: the last).
+// times: further start times on the same day, in minutes; the block's own start is the first.
+const NTH = ["", "1st", "2nd", "3rd", "4th", "Last"];
+const LAST_DAY = 32;
+function ordinal(n) {
+  if (n === LAST_DAY) return "last day";
+  return n + (n > 3 && n < 21 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th");
+}
+function listWords(a) {
+  return a.length > 1 ? `${a.slice(0, -1).join(", ")} and ${a[a.length - 1]}` : a[0];
+}
+function describeCustom(rec, short) {
+  const every = rec.every || 1;
+  const join = (a) => (short ? a.join(", ") : listWords(a));
+  let on = "";
+  if (rec.unit === "week") on = join(rec.weekdays.map((d) => (short ? DAYS_SHORT : DAYS_FULL)[d]));
+  if (rec.unit === "month") {
+    on = rec.by === "weekday"
+      ? join(rec.nth.map((x) => `${short ? NTH[x.split("-")[0]] : NTH[x.split("-")[0]].toLowerCase()} ${(short ? DAYS_SHORT : DAYS_FULL)[x.split("-")[1]]}`))
+      : join(rec.monthdays.map(ordinal));
+  }
+  if (short) return `${every > 1 ? `Every ${every}${{ day: "d", week: "w", month: "mo" }[rec.unit]}` : on ? "" : "Daily"}${on ? ` ${on}` : ""}`.trim();
+  return `${every > 1 ? `Every ${every} ${rec.unit}s` : `Every ${rec.unit}`}${on ? ` on ${rec.unit === "month" ? "the " : ""}${on}` : ""}`;
+}
+function customOccurs(rec, startStr, targetStr) {
+  const every = Math.max(1, Number(rec.every) || 1);
+  const d = parseDateStr(targetStr);
+  if (rec.unit === "week") {
+    const weeks = Math.round(daysBetween(getWeekStartSunday(startStr), getWeekStartSunday(targetStr)) / 7);
+    return weeks % every === 0 && rec.weekdays.includes(d.getDay());
+  }
+  if (rec.unit === "month") {
+    const s = parseDateStr(startStr);
+    if (((d.getFullYear() - s.getFullYear()) * 12 + d.getMonth() - s.getMonth()) % every !== 0) return false;
+    if (rec.by === "weekday") {
+      return rec.nth.includes(`${getOrdinalOfWeekday(d)}-${d.getDay()}`) || (isLastWeekdayOfMonth(d) && rec.nth.includes(`5-${d.getDay()}`));
+    }
+    return rec.monthdays.includes(d.getDate()) || (rec.monthdays.includes(LAST_DAY) && addDays(targetStr, 1).slice(8) === "01");
+  }
+  return daysBetween(startStr, targetStr) % every === 0;
+}
+function startTimes(block) { // every start on a day it occurs
+  const rec = block.repeat;
+  return [block.start].concat(rec && rec.type === "custom" && Array.isArray(rec.times) ? rec.times : []);
+}
+// What is drawn for each start: the block itself, and for a further time a stand-in that a drag changes until put() writes it back.
+function showings(block) {
+  return startTimes(block).map((start, i) => {
+    if (i === 0) return block;
+    return { of: block, slot: i - 1, id: block.id, title: block.title, date: block.date, color: block.color, repeat: block.repeat, alarms: block.alarms, start, end: Math.min(1440, start + block.end - block.start), was: Math.min(1440, start + block.end - block.start) - start };
+  });
+}
+function put(shown) {
+  const block = shown.of || shown;
+  delete block.sample;
+  if (!shown.of) return;
+  block.repeat.times[shown.slot] = shown.start;
+  const length = shown.end - shown.start;
+  if (length !== shown.was) block.end = Math.min(1440, block.start + length); // all its times have one length
 }
 
 function doesBlockOccurOnDate(block, targetDateStr) {
@@ -134,6 +202,7 @@ function doesBlockOccurOnDate(block, targetDateStr) {
       const nth = Number(rec.nth);
       return nth === 5 ? isLastWeekdayOfMonth(targetDate) : getOrdinalOfWeekday(targetDate) === nth;
     }
+    case "custom":       return customOccurs(rec, block.date, targetDateStr);
     default: return block.date === targetDateStr;
   }
 }
@@ -147,6 +216,9 @@ let splitRatio = 50;
 let nextId = 100;
 let logBlocks = [];
 let planBlocks = [];
+let todos = [];       // { id, title, date or null, done }: things without a time yet
+let taken = [];       // what "Establish events" already brought in, as "event:<word id>", so it never comes twice
+let topView = "log";  // or "todo"
 let firedAlarmKeys = new Set();
 let busy = false;      // a finger is dragging something
 let lastToday = getTodayStr();
@@ -197,12 +269,17 @@ function getDefaultPlanBlocks() {
 function loadState() {
   logBlocks = getDefaultLogBlocks();
   planBlocks = getDefaultPlanBlocks();
+  todos = [];
+  taken = [];
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return;
     const parsed = JSON.parse(raw);
     if (Array.isArray(parsed.logBlocks)) logBlocks = parsed.logBlocks;
     if (Array.isArray(parsed.planBlocks)) planBlocks = parsed.planBlocks;
+    if (Array.isArray(parsed.todos)) todos = parsed.todos;
+    if (Array.isArray(parsed.taken)) taken = parsed.taken;
+    topView = parsed.topView === "todo" ? "todo" : "log";
     if (parsed.planView === "daily" || parsed.planView === "weekly") planView = parsed.planView;
     if (typeof parsed.splitRatio === "number") splitRatio = clamp(parsed.splitRatio, 20, 80);
     if (typeof parsed.nextId === "number") nextId = parsed.nextId;
@@ -228,6 +305,9 @@ function saveState() {
     localStorage.setItem(STORAGE_KEY, JSON.stringify({
       logBlocks,
       planBlocks,
+      todos,
+      taken,
+      topView,
       planView,
       splitRatio,
       nextId
@@ -245,11 +325,12 @@ function saveState() {
 // ---- the CIM App (/app/): it keeps a copy of each of the last 14 days, and its Save and Restore progress hold this app too
 const APP_ID = "number-your-days";
 const PUT = "cim.put." + APP_ID;
-function progress() {
-  return { days: 1, logBlocks, planBlocks, planView, splitRatio };
+// What a save code holds. The same as wrap and count for "number-your-days" in ../app/app.js, so change them together.
+function progress(o) {
+  return { days: 1, logBlocks: o.logBlocks || [], planBlocks: o.planBlocks || [], todos: o.todos || [], taken: o.taken || [], planView: o.planView, splitRatio: o.splitRatio };
 }
-function countReal() {
-  return logBlocks.concat(planBlocks).filter((b) => !b.sample).length;
+function countReal(o) {
+  return (o.logBlocks || []).concat(o.planBlocks || [], o.todos || []).filter((b) => !b.sample).length;
 }
 function keepInApp() {
   clearTimeout(saveState._timer);
@@ -257,8 +338,7 @@ function keepInApp() {
   try {
     const o = JSON.parse(localStorage.getItem(STORAGE_KEY));
     if (!o) return;
-    const all = (o.logBlocks || []).concat(o.planBlocks || []);
-    SaveCode.auto(APP_ID, { days: 1, logBlocks: o.logBlocks, planBlocks: o.planBlocks, planView: o.planView, splitRatio: o.splitRatio }, all.filter((b) => !b.sample).length);
+    SaveCode.auto(APP_ID, progress(o), countReal(o));
   } catch (err) {}
 }
 // The same rule as "number-your-days" in ../app/app.js, so change both together: adds what is missing and takes away nothing of the person's.
@@ -282,17 +362,20 @@ function intake() {
   if (d) {
     logBlocks = joinBlocks(logBlocks, d.logBlocks);
     planBlocks = joinBlocks(planBlocks, d.planBlocks);
+    // a to-do that got its time is a block with the same id
+    todos = joinBlocks(todos, d.todos).filter((t) => !planBlocks.some((b) => String(b.id) === String(t.id)));
+    taken = taken.concat((d.taken || []).filter((x) => !taken.includes(x)));
     if (!saveState()) return; // leave the code for the next try
   }
   try { localStorage.removeItem(PUT); } catch (err) {}
 }
 function keepCode() {
-  if (!countReal()) { showToast("Nothing to save yet. Add a block first."); return; }
+  if (!countReal({ logBlocks, planBlocks, todos })) { showToast("Nothing to save yet. Add a block first."); return; }
   if (SaveCode.inside()) {
     if (saveState()) { keepInApp(); SaveCode.go(APP_ID); }
     return;
   }
-  const code = SaveCode.pack(APP_ID, progress());
+  const code = SaveCode.pack(APP_ID, progress({ logBlocks, planBlocks, todos, taken, planView, splitRatio }));
   SaveCode.copy(code, () => showToast("Copied. Now open the CIM App (the tree picture) and tap Restore progress.", 6000), () => {
     document.getElementById("codeBackdrop").classList.add("open");
     const box = document.getElementById("codeBox");
@@ -375,6 +458,7 @@ function createBlockEl(block, listType, displayDateStr) {
   const heightPx = Math.max(24, ((block.end - block.start) / 60) * HOUR_HEIGHT);
   el.style.top = `${topPx}px`;
   el.style.height = `${heightPx}px`;
+  if (heightPx < 40) el.classList.add("short");
 
   const topHandle = document.createElement("div");
   topHandle.className = "handle handle-top";
@@ -425,6 +509,160 @@ function createBlockEl(block, listType, displayDateStr) {
   });
 
   return el;
+}
+
+function renderTop() {
+  const todo = topView === "todo";
+  const left = todos.filter((t) => !t.done).length;
+  document.getElementById("topLogBtn").classList.toggle("active", !todo);
+  document.getElementById("topTodoBtn").classList.toggle("active", todo);
+  document.getElementById("topTodoBtn").textContent = left ? `To-Dos ${left}` : "To-Dos";
+  document.getElementById("btnAddLog").textContent = todo ? "+ To-do" : "+ Log";
+  document.getElementById("logScroll").style.display = todo ? "none" : "";
+  document.getElementById("todoPool").style.display = todo ? "" : "none";
+  if (todo) renderTodos(); else renderLogTimeline();
+}
+
+// The pool: cards run down, then into the next column, so a swipe sideways scrolls and a pull down takes a card to the plan.
+function renderTodos() {
+  const pool = document.getElementById("todoPool");
+  const keep = pool.scrollLeft;
+  pool.innerHTML = "";
+  pool.classList.toggle("empty", !todos.length);
+  const rank = (t) => (t.done ? "2" : "1") + (t.date || "9999");
+  const list = todos.slice().sort((a, b) => (rank(a) < rank(b) ? -1 : rank(a) > rank(b) ? 1 : 0));
+  list.forEach((t) => {
+    const card = document.createElement("div");
+    card.className = `todo color-${t.date ? dayColor(t.date) : "plain"}${t.done ? " done" : ""}`;
+    card.dataset.id = t.id;
+    const tickBox = document.createElement("button");
+    tickBox.type = "button";
+    tickBox.className = "todo-tick";
+    tickBox.setAttribute("role", "checkbox");
+    tickBox.setAttribute("aria-checked", t.done ? "true" : "false");
+    tickBox.setAttribute("aria-label", `Done: ${t.title}`);
+    tickBox.innerHTML = t.done ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 6L19 6"/></svg>' : "";
+    tickBox.addEventListener("click", () => {
+      if (t.done) delete t.done; else t.done = 1;
+      saveState();
+      renderTop();
+    });
+    const words = document.createElement("div");
+    words.className = "todo-words";
+    const title = document.createElement("div");
+    title.className = "todo-title";
+    title.textContent = t.title;
+    const when = document.createElement("div");
+    when.className = "block-time";
+    when.textContent = t.date ? formatDisplayDate(t.date) : "No day yet";
+    words.appendChild(title);
+    words.appendChild(when);
+    card.appendChild(tickBox);
+    card.appendChild(words);
+    words.addEventListener("pointerdown", (e) => startTodoDrag(e, t, card));
+    pool.appendChild(card);
+  });
+  const paste = document.createElement("button");
+  paste.type = "button";
+  paste.className = "todo todo-paste";
+  paste.textContent = "Bring words in from WordKeeper";
+  paste.addEventListener("click", openEstablish);
+  pool.appendChild(paste);
+  if (!list.length) {
+    const hint = document.createElement("p");
+    hint.className = "todo-hint";
+    hint.textContent = "Things without a time yet go here. Drag one down onto your plan to give it a time.";
+    pool.insertBefore(hint, paste);
+  }
+  pool.scrollLeft = keep;
+}
+
+function placeTodo(t, date, start) { // a to-do becomes a planned block, and keeps its id
+  const block = { id: t.id, title: t.title, date, start, end: Math.min(1440, start + 60), color: dayColor(date), repeat: { type: "none" }, alarms: [10] };
+  planBlocks.push(block);
+  todos = todos.filter((x) => x !== t);
+  return block;
+}
+
+function startTodoDrag(e, t, card) {
+  if (e.button !== 0 && e.pointerType === "mouse") return;
+  e.stopPropagation();
+  const scroller = document.getElementById("planScroll");
+  const box = card.getBoundingClientRect();
+  const x0 = e.clientX;
+  const y0 = e.clientY;
+  let x = x0;
+  let y = y0;
+  let ghost = null;
+  let mark = null;
+  let spot = null;
+  let timer = null;
+  busy = true;
+
+  function follow() {
+    ghost.style.transform = `translate(${x - x0}px, ${y - y0}px) rotate(-2deg)`;
+    const r = scroller.getBoundingClientRect();
+    spot = null;
+    if (mark.parentNode) mark.parentNode.removeChild(mark);
+    if (y < r.top || y > r.bottom) return;
+    Array.from(document.querySelectorAll("#planTimeline .day-column")).forEach((col) => {
+      const c = col.getBoundingClientRect();
+      if (x < c.left || x > c.right || spot) return;
+      const start = clamp(Math.round((((y - c.top) / HOUR_HEIGHT) * 60) / SNAP_MIN) * SNAP_MIN, 0, 1440 - 60);
+      spot = { date: col.dataset.date, start };
+      mark.style.top = `${(start / 60) * HOUR_HEIGHT}px`;
+      mark.textContent = `${formatTime(start)} – ${formatTime(start + 60)}`;
+      col.appendChild(mark);
+    });
+  }
+  function creep() { // near the edge of the plan, its hours and days move along
+    const r = scroller.getBoundingClientRect();
+    if (y > r.top && y < r.bottom + 40) {
+      if (y < r.top + 34) scroller.scrollTop -= 9;
+      if (y > r.bottom - 34) scroller.scrollTop += 9;
+      if (x > r.right - 26) scroller.scrollLeft += 7;
+      if (x < r.left + 60) scroller.scrollLeft -= 7;
+      follow();
+    }
+  }
+  function onMove(ev) {
+    x = ev.clientX;
+    y = ev.clientY;
+    if (!ghost) {
+      if (Math.hypot(x - x0, y - y0) < 6) return;
+      ghost = card.cloneNode(true);
+      ghost.classList.add("ghost");
+      ghost.style.cssText = `left:${box.left}px;top:${box.top}px;width:${box.width}px;height:${box.height}px`;
+      document.body.appendChild(ghost);
+      mark = document.createElement("div");
+      mark.className = "drop-mark";
+      card.classList.add("lifted");
+      timer = setInterval(creep, 30);
+    }
+    follow();
+  }
+  function onUp(ev) {
+    busy = false;
+    clearInterval(timer);
+    document.removeEventListener("pointermove", onMove);
+    document.removeEventListener("pointerup", onUp);
+    document.removeEventListener("pointercancel", onUp);
+    if (!ghost) {
+      if (ev.type === "pointerup") openByTap("todo", t);
+      return;
+    }
+    document.body.removeChild(ghost);
+    if (mark.parentNode) mark.parentNode.removeChild(mark);
+    card.classList.remove("lifted");
+    if (ev.type !== "pointerup" || !spot) return;
+    const block = placeTodo(t, spot.date, spot.start);
+    saveState();
+    renderAll();
+    showToast(`${t.title}: ${formatDisplayDate(block.date)}, ${formatTime(block.start)}`);
+  }
+  document.addEventListener("pointermove", onMove);
+  document.addEventListener("pointerup", onUp);
+  document.addEventListener("pointercancel", onUp);
 }
 
 function renderLogTimeline() {
@@ -478,7 +716,7 @@ function renderPlanTimeline() {
     addNowLineIfToday(col, selectedDate);
     planBlocks
       .filter((b) => doesBlockOccurOnDate(b, selectedDate))
-      .forEach((b) => col.appendChild(createBlockEl(b, "plan", selectedDate)));
+      .forEach((b) => showings(b).forEach((s) => col.appendChild(createBlockEl(s, "plan", selectedDate))));
 
     grid.appendChild(col);
   } else {
@@ -507,7 +745,7 @@ function renderPlanTimeline() {
       addNowLineIfToday(col, dStr);
       planBlocks
         .filter((b) => doesBlockOccurOnDate(b, dStr))
-        .forEach((b) => col.appendChild(createBlockEl(b, "plan", dStr)));
+        .forEach((b) => showings(b).forEach((s) => col.appendChild(createBlockEl(s, "plan", dStr))));
 
       grid.appendChild(col);
     }
@@ -526,7 +764,7 @@ function updateClockAndHeader() {
 
 function renderAll() {
   updateClockAndHeader();
-  renderLogTimeline();
+  renderTop();
   renderPlanTimeline();
 }
 
@@ -574,10 +812,12 @@ function startResize(e, block, listType, edge, el) {
     el.classList.remove("resizing");
 
     if (moved) {
-      delete block.sample;
+      put(block);
       saveState();
       showToast(`${block.title}: ${formatTime(block.start)} – ${formatTime(block.end)}`);
       renderAll();
+    } else if (ev.type === "pointerup") {
+      openByTap(listType, block.of || block);
     }
   }
 
@@ -646,11 +886,11 @@ function startMoveOrTap(e, block, listType, el, displayDateStr) {
     clearDropHighlights();
 
     if (!dragged) {
-      if (ev.type === "pointerup") openModal(listType, block, displayDateStr);
+      if (ev.type === "pointerup") openByTap(listType, block.of || block, displayDateStr);
       return;
     }
 
-    delete block.sample;
+    put(block);
     if (canSwitchDate) block.date = targetDate;
     saveState();
     showToast(`Moved to ${formatTime(block.start)} – ${formatTime(block.end)}`);
@@ -676,26 +916,26 @@ function checkAlarms() {
       if (!Array.isArray(block.alarms) || block.alarms.length === 0) return;
       if (!doesBlockOccurOnDate(block, checkDate)) return;
 
-      block.alarms.forEach((offsetMin) => {
-        const triggerDate = new Date(parseDateStr(checkDate).getTime() + (block.start - offsetMin) * 60000);
+      startTimes(block).forEach((start) => block.alarms.forEach((offsetMin) => {
+        const triggerDate = new Date(parseDateStr(checkDate).getTime() + (start - offsetMin) * 60000);
         if (toDateStr(triggerDate) === todayStr && (triggerDate.getHours() * 60 + triggerDate.getMinutes()) === nowMins) {
-          const key = `${block.id}|${checkDate}|${offsetMin}`;
+          const key = `${block.id}|${checkDate}|${start}|${offsetMin}`;
           if (firedAlarmKeys.has(key)) return;
           firedAlarmKeys.add(key);
 
           const label = offsetMin === 0 ? "Starting now" : `In ${offsetMin >= 60 ? (offsetMin / 60) + "h" : offsetMin + " min"}`;
-          showToast(`🔔 ${block.title} — ${label} (${formatTime(block.start)})`, 5500);
+          showToast(`🔔 ${block.title} — ${label} (${formatTime(start)})`, 5500);
           playChime();
 
           try {
             if ("Notification" in window && Notification.permission === "granted") {
-              new Notification("Number Your Days", { body: `${block.title} — ${label} (${formatTime(block.start)})` });
+              new Notification("Number Your Days", { body: `${block.title} — ${label} (${formatTime(start)})` });
             }
           } catch (err) {
             // Ignore Notification errors inside restricted previews
           }
         }
-      });
+      }));
     });
   });
 }
@@ -719,14 +959,25 @@ document.getElementById("btnAlerts").addEventListener("click", () => {
 // =========================================================================
 // 7. MODAL (ADD / EDIT / DELETE + REPEATS + MULTIPLE ALARMS)
 // =========================================================================
-let modalState = { listType: "log", editingId: null, selectedColor: "orange", alarms: [] };
+let modalState = { listType: "log", editingId: null, selectedColor: "orange", alarms: [], times: [], custom: null, month: null };
+
+// Times can be set to 5 minutes. A time in between, such as one from WordKeeper, gets a line of its own.
+function setTime(select, mins) {
+  if (!select.querySelector(`option[value="${mins}"]`)) {
+    const o = document.createElement("option");
+    o.value = mins;
+    o.textContent = formatTime(mins);
+    select.insertBefore(o, Array.from(select.options).find((x) => Number(x.value) > mins) || null);
+  }
+  select.value = mins;
+}
 
 function populateModalSelects() {
   const startSel = document.getElementById("inputStart");
   const endSel = document.getElementById("inputEnd");
   let startOpts = "";
   let endOpts = "";
-  for (let m = 0; m <= 1440; m += SNAP_MIN) {
+  for (let m = 0; m <= 1440; m += 5) {
     if (m < 1440) startOpts += `<option value="${m}">${formatTime(m)}</option>`;
     if (m > 0) endOpts += `<option value="${m}">${formatTime(m)}</option>`;
   }
@@ -758,9 +1009,168 @@ function updateColorSelection() {
 
 function updateRepeatSubBoxes() {
   const val = document.getElementById("inputRepeat").value;
-  document.getElementById("customIntervalBox").style.display = val === "every_n_days" ? "block" : "none";
+  document.getElementById("customBox").style.display = val === "custom" ? "block" : "none";
+  if (val === "custom") renderCustom();
   document.getElementById("monthlyNthBox").style.display = val === "monthly_nth" ? "block" : "none";
 }
+
+// ---- the custom repeat calendar
+function freshCustom(dateStr) {
+  const d = parseDateStr(dateStr);
+  return { unit: "week", every: 1, weekdays: [d.getDay()], by: "date", monthdays: [d.getDate()], nth: [`${Math.min(4, getOrdinalOfWeekday(d))}-${d.getDay()}`] };
+}
+function formDate() {
+  return document.getElementById("inputDate").value || selectedDate;
+}
+function readCustom() { // only what the chosen kind uses, in order; a kind with nothing chosen takes the block's own day
+  const c = modalState.custom;
+  const own = freshCustom(formDate());
+  const some = (a, b) => (a.length ? a : b);
+  const rec = { type: "custom", unit: c.unit, every: Math.max(1, Math.min(365, Math.round(Number(c.every)) || 1)) };
+  if (c.unit === "week") rec.weekdays = some(c.weekdays, own.weekdays).slice().sort((a, b) => a - b);
+  if (c.unit === "month") {
+    rec.by = c.by;
+    if (c.by === "weekday") rec.nth = some(c.nth, own.nth).slice().sort();
+    else rec.monthdays = some(c.monthdays, own.monthdays).slice().sort((a, b) => a - b);
+  }
+  const start = Number(document.getElementById("inputStart").value);
+  rec.times = modalState.times.filter((t, i, a) => t !== start && a.indexOf(t) === i).sort((a, b) => a - b);
+  return rec;
+}
+function pick(list, value) {
+  const i = list.indexOf(value);
+  if (i < 0) list.push(value); else list.splice(i, 1);
+  modalState.customSet = true;
+  renderCustom();
+}
+function cell(text, on, fn, cls, label) {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = `cell ${cls || ""}${on ? " on" : ""}`;
+  b.textContent = text;
+  b.setAttribute("aria-pressed", on ? "true" : "false");
+  if (label) b.setAttribute("aria-label", label);
+  b.addEventListener("click", fn);
+  return b;
+}
+function row(parent, cells, cls) {
+  const r = document.createElement("div");
+  r.className = `cells ${cls || ""}`;
+  cells.forEach((c) => r.appendChild(c));
+  parent.appendChild(r);
+}
+function head(text) {
+  const s = document.createElement("span");
+  s.className = "cell-head";
+  s.textContent = text;
+  return s;
+}
+function renderCustom() {
+  const c = modalState.custom;
+  [["day", "customDaily"], ["week", "customWeekly"], ["month", "customMonthly"]].forEach((x) => document.getElementById(x[1]).classList.toggle("active", c.unit === x[0]));
+  document.getElementById("customUnit").textContent = c.unit + (Number(c.every) > 1 ? "s" : "");
+  const days = document.getElementById("customDays");
+  days.innerHTML = "";
+  if (c.unit === "week") {
+    row(days, DAYS_TWO.map((d, i) => cell(d, c.weekdays.includes(i), () => pick(c.weekdays, i), `day-${i}`, DAYS_FULL[i])));
+  }
+  if (c.unit === "month") {
+    const by = document.createElement("div");
+    by.className = "segmented";
+    [["date", "By date"], ["weekday", "By weekday"]].forEach((x) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.textContent = x[1];
+      if (c.by === x[0]) b.className = "active";
+      b.addEventListener("click", () => { c.by = x[0]; renderCustom(); });
+      by.appendChild(b);
+    });
+    days.appendChild(by);
+    if (c.by === "date") {
+      for (let d = 1; d <= 31; d += 7) {
+        const cells = [];
+        for (let i = d; i < d + 7 && i <= 31; i++) cells.push(cell(i, c.monthdays.includes(i), () => pick(c.monthdays, i)));
+        if (d === 29) cells.push(cell("Last day", c.monthdays.includes(LAST_DAY), () => pick(c.monthdays, LAST_DAY), "wide"));
+        row(days, cells);
+      }
+    } else {
+      row(days, [head("")].concat(DAYS_TWO.map(head)));
+      for (let n = 1; n <= 5; n++) {
+        row(days, [head(NTH[n])].concat(DAYS_TWO.map((d, i) => cell("", c.nth.includes(`${n}-${i}`), () => pick(c.nth, `${n}-${i}`), `day-${i}`, `${NTH[n]} ${DAYS_FULL[i]}`))));
+      }
+    }
+  }
+  const times = document.getElementById("customTimes");
+  times.innerHTML = "";
+  modalState.times.forEach((t, i) => {
+    const r = document.createElement("div");
+    r.className = "alarm-item";
+    const s = document.createElement("select");
+    s.innerHTML = document.getElementById("inputStart").innerHTML;
+    s.setAttribute("aria-label", "Another time of the day");
+    setTime(s, t);
+    s.addEventListener("change", () => { modalState.times[i] = Number(s.value); preview(); });
+    const x = document.createElement("button");
+    x.type = "button";
+    x.className = "btn-remove-alarm";
+    x.textContent = "×";
+    x.setAttribute("aria-label", "Remove this time");
+    x.addEventListener("click", () => { modalState.times.splice(i, 1); renderCustom(); });
+    r.appendChild(s);
+    r.appendChild(x);
+    times.appendChild(r);
+  });
+  preview();
+}
+// In words, and as a month with the chosen days filled in
+function preview() {
+  const rec = readCustom();
+  const start = Number(document.getElementById("inputStart").value);
+  document.getElementById("customWords").textContent = `${describeCustom(rec)}, at ${listWords([start].concat(rec.times).sort((a, b) => a - b).map(formatTime))}.`;
+  const date = formDate();
+  const m = modalState.month || parseDateStr(date);
+  const cal = document.getElementById("customCal");
+  document.getElementById("customMonth").textContent = `${MONTHS_FULL[m.getMonth()]} ${m.getFullYear()}`;
+  cal.innerHTML = "";
+  row(cal, DAYS_TWO.map(head));
+  const first = new Date(m.getFullYear(), m.getMonth(), 1);
+  const days = new Date(m.getFullYear(), m.getMonth() + 1, 0).getDate();
+  for (let i = -first.getDay(); i < days; i += 7) {
+    const cells = [];
+    for (let k = i; k < i + 7; k++) {
+      const s = head(k >= 0 && k < days ? k + 1 : "");
+      if (k >= 0 && k < days && doesBlockOccurOnDate({ date, repeat: rec }, toDateStr(new Date(m.getFullYear(), m.getMonth(), k + 1)))) s.className += ` hit day-${k - i}`;
+      cells.push(s);
+    }
+    row(cal, cells);
+  }
+}
+function turnMonth(by) {
+  const m = modalState.month || parseDateStr(formDate());
+  modalState.month = new Date(m.getFullYear(), m.getMonth() + by, 1);
+  preview();
+}
+[["day", "customDaily"], ["week", "customWeekly"], ["month", "customMonthly"]].forEach((x) => document.getElementById(x[1]).addEventListener("click", () => { modalState.custom.unit = x[0]; renderCustom(); }));
+document.getElementById("customEvery").addEventListener("input", (e) => {
+  modalState.custom.every = e.target.value;
+  document.getElementById("customUnit").textContent = modalState.custom.unit + (Number(e.target.value) > 1 ? "s" : "");
+  preview();
+});
+document.getElementById("btnCustomTime").addEventListener("click", () => {
+  const all = [Number(document.getElementById("inputStart").value)].concat(modalState.times);
+  let t = Math.max.apply(null, all) + 240;
+  if (t > 1425) { t = 0; while (all.includes(t)) t += 60; }
+  modalState.times.push(t);
+  renderCustom();
+});
+document.getElementById("customPrev").addEventListener("click", () => turnMonth(-1));
+document.getElementById("customNext").addEventListener("click", () => turnMonth(1));
+document.getElementById("inputStart").addEventListener("change", () => { if (modalState.custom) preview(); });
+document.getElementById("inputDate").addEventListener("change", () => {
+  modalState.month = null;
+  if (modalState.custom && !modalState.customSet) { const u = modalState.custom; modalState.custom = Object.assign(freshCustom(formDate()), { unit: u.unit, every: u.every }); }
+  if (modalState.custom) renderCustom();
+});
 
 function renderAlarmList() {
   const list = document.getElementById("alarmList");
@@ -802,36 +1212,69 @@ function renderAlarmList() {
   });
 }
 
+// The phone sends a click right after the finger lifts, at the same spot, where the form now stands.
+let tapped = 0;
+function openByTap(listType, block, dateStr) {
+  tapped = Date.now();
+  openModal(listType, block, dateStr);
+}
+document.addEventListener("click", (e) => {
+  if (Date.now() - tapped > 350) return;
+  tapped = 0;
+  e.preventDefault();
+  e.stopPropagation();
+}, true);
+
 function openModal(listType, block = null, defaultDate = selectedDate, defaultStart = null) {
   modalState.listType = listType;
   modalState.editingId = block ? block.id : null;
   modalState.selectedColor = block ? block.color : (listType === "log" ? "green" : "orange");
   modalState.alarms = block && Array.isArray(block.alarms) ? [...block.alarms] : (listType === "plan" && !block ? [10] : []);
 
-  document.getElementById("modalTitle").textContent = block
-    ? `Edit ${listType === "log" ? "Log Note" : "Planned Block"}`
-    : `New ${listType === "log" ? "Log Note" : "Planned Block"}`;
+  const kind = { log: "Log Note", plan: "Planned Block", todo: "To-Do" }[listType];
+  document.getElementById("modalTitle").textContent = `${block ? "Edit" : "New"} ${kind}`;
 
   document.getElementById("inputTitle").value = block ? block.title : "";
-  const dateStr = block ? block.date : defaultDate;
-  document.getElementById("inputDate").value = dateStr;
+  const dateStr = block ? block.date : listType === "todo" ? "" : defaultDate;
+  document.getElementById("inputDate").value = dateStr || "";
+  document.getElementById("inputDate").required = listType !== "todo";
 
   const now = new Date();
   const fallbackStart = Math.min(23 * 60, Math.round((now.getHours() * 60 + now.getMinutes()) / SNAP_MIN) * SNAP_MIN);
-  const startVal = block ? block.start : clamp(defaultStart !== null ? defaultStart : fallbackStart, 0, 1425);
-  const endVal = block ? block.end : clamp(startVal + 60, startVal + SNAP_MIN, 1440);
+  const timed = block && listType !== "todo";
+  const startVal = timed ? block.start : clamp(defaultStart !== null ? defaultStart : fallbackStart, 0, 1425);
+  const endVal = timed ? block.end : clamp(startVal + 60, startVal + SNAP_MIN, 1440);
 
-  document.getElementById("inputStart").value = startVal;
-  document.getElementById("inputEnd").value = endVal;
+  setTime(document.getElementById("inputStart"), startVal);
+  setTime(document.getElementById("inputEnd"), endVal);
 
   const isPlan = listType === "plan";
   document.getElementById("repeatSection").style.display = isPlan ? "block" : "none";
   document.getElementById("alarmsSection").style.display = isPlan ? "block" : "none";
+  const isTodo = listType === "todo";
+  document.getElementById("timeSection").style.display = isTodo ? "none" : "";
+  document.getElementById("colorSection").style.display = isTodo ? "none" : "";
+  document.getElementById("todoSection").style.display = isTodo ? "" : "none";
+  document.getElementById("labelDate").textContent = isTodo ? "Day, if you know it" : "Date";
+  modalState.custom = null;
+  modalState.times = [];
+  modalState.month = null;
 
   if (isPlan) {
     const rec = block && block.repeat ? block.repeat : { type: "none" };
-    document.getElementById("inputRepeat").value = rec.type || "none";
-    document.getElementById("inputIntervalDays").value = rec.interval || 4;
+    modalState.custom = freshCustom(dateStr);
+    modalState.customSet = rec.type === "custom";
+    if (rec.type === "custom") {
+      ["unit", "every", "by"].forEach((k) => { if (rec[k]) modalState.custom[k] = rec[k]; });
+      ["weekdays", "monthdays", "nth"].forEach((k) => { if (Array.isArray(rec[k])) modalState.custom[k] = rec[k].slice(); });
+      modalState.times = Array.isArray(rec.times) ? rec.times.slice() : [];
+    }
+    if (rec.type === "every_n_days") { // the first version's kind of custom
+      modalState.custom.unit = "day";
+      modalState.custom.every = Math.max(1, Number(rec.interval) || 2);
+    }
+    document.getElementById("customEvery").value = modalState.custom.every;
+    document.getElementById("inputRepeat").value = rec.type === "every_n_days" ? "custom" : rec.type || "none";
     const dObj = parseDateStr(dateStr);
     document.getElementById("inputNth").value = rec.nth || Math.min(4, getOrdinalOfWeekday(dObj));
     document.getElementById("inputWeekday").value = rec.weekday !== undefined ? rec.weekday : dObj.getDay();
@@ -873,6 +1316,15 @@ document.getElementById("blockForm").addEventListener("submit", (e) => {
 function saveForm() {
   const title = document.getElementById("inputTitle").value.trim();
   const date = document.getElementById("inputDate").value;
+  if (modalState.listType === "todo") {
+    const t = todos.find((x) => x.id === modalState.editingId);
+    if (t) { t.title = title; t.date = date || null; } else todos.push({ id: newId(), title, date: date || null });
+    saveState();
+    closeModal();
+    renderAll();
+    showToast(t ? "Updated!" : "Saved!");
+    return;
+  }
   const start = Number(document.getElementById("inputStart").value);
   let end = Number(document.getElementById("inputEnd").value);
   if (end <= start) end = Math.min(1440, start + SNAP_MIN);
@@ -883,8 +1335,8 @@ function saveForm() {
   if (modalState.listType === "plan") {
     const repType = document.getElementById("inputRepeat").value;
     repeatObj = { type: repType };
-    if (repType === "every_n_days") {
-      repeatObj.interval = Math.max(1, Number(document.getElementById("inputIntervalDays").value) || 2);
+    if (repType === "custom") {
+      repeatObj = readCustom();
     } else if (repType === "monthly_nth") {
       repeatObj.nth = Number(document.getElementById("inputNth").value);
       repeatObj.weekday = Number(document.getElementById("inputWeekday").value);
@@ -924,6 +1376,8 @@ document.getElementById("btnDelete").addEventListener("click", () => {
   if (modalState.editingId === null) return;
   if (modalState.listType === "log") {
     logBlocks = logBlocks.filter((b) => b.id !== modalState.editingId);
+  } else if (modalState.listType === "todo") {
+    todos = todos.filter((t) => t.id !== modalState.editingId);
   } else {
     planBlocks = planBlocks.filter((b) => b.id !== modalState.editingId);
   }
@@ -937,7 +1391,7 @@ document.getElementById("btnCancel").addEventListener("click", closeModal);
 // A tap beside the window saves what was typed, as in WordKeeper. Cancel leaves it out.
 document.getElementById("modalBackdrop").addEventListener("click", (e) => {
   if (e.target !== e.currentTarget) return;
-  if (document.getElementById("inputTitle").value.trim() && document.getElementById("inputDate").value) saveForm();
+  if (document.getElementById("inputTitle").value.trim() && (modalState.listType === "todo" || document.getElementById("inputDate").value)) saveForm();
   else closeModal();
 });
 
@@ -1035,14 +1489,124 @@ document.getElementById("viewWeeklyBtn").addEventListener("click", () => {
   renderPlanTimeline();
 });
 
-document.getElementById("btnAddLog").addEventListener("click", () => openModal("log", null, selectedDate));
+document.getElementById("btnAddLog").addEventListener("click", () => openModal(topView === "todo" ? "todo" : "log", null, selectedDate));
+function showTop(view) {
+  const was = topView;
+  topView = view;
+  saveState();
+  renderTop();
+  if (view === "log" && was !== "log") scrollToCurrentHour("logScroll");
+}
+document.getElementById("topLogBtn").addEventListener("click", () => showTop("log"));
+document.getElementById("topTodoBtn").addEventListener("click", () => showTop("todo"));
+document.getElementById("btnGiveTime").addEventListener("click", () => { // without dragging
+  const title = document.getElementById("inputTitle").value.trim();
+  if (!title) { document.getElementById("inputTitle").focus(); return; }
+  let t = todos.find((x) => x.id === modalState.editingId);
+  if (!t) { t = { id: newId() }; todos.push(t); }
+  t.title = title;
+  t.date = document.getElementById("inputDate").value || null;
+  const date = t.date || (selectedDate < getTodayStr() ? getTodayStr() : selectedDate);
+  const now = new Date();
+  const block = placeTodo(t, date, date === getTodayStr() ? Math.min(1380, (now.getHours() + 1) * 60) : 540);
+  selectedDate = date;
+  saveState();
+  renderAll();
+  document.getElementById("planScroll").scrollTop = Math.max(0, block.start / 60 - 1) * HOUR_HEIGHT;
+  openModal("plan", block);
+});
+
+// =========================================================================
+// 9. ESTABLISH EVENTS: words marked in WordKeeper, brought by its transfer code
+// =========================================================================
+function openEstablish() {
+  document.getElementById("establishBox").value = "";
+  document.getElementById("establishNote").textContent = "";
+  closeModal();
+  document.getElementById("establishBackdrop").classList.add("open");
+}
+function closeEstablish() {
+  document.getElementById("establishBackdrop").classList.remove("open");
+  if (reread) refresh();
+  renew();
+}
+function establish(text) {
+  const note = document.getElementById("establishNote");
+  const d = SaveCode.find("transfer", text);
+  if (!d || !Array.isArray(d.items)) {
+    note.textContent = "That isn\u2019t a whole transfer code. In WordKeeper, tap Review, then Transfer, and come back here.";
+    return;
+  }
+  const day = (s) => (/^\d{4}-\d\d-\d\d$/.test(s || "") && toDateStr(parseDateStr(s)) === s ? s : null);
+  const n = { event: 0, todo: 0, timelog: 0 };
+  let here = 0;
+  let noon = 0;
+  let first = null;
+  const before = JSON.stringify([logBlocks, planBlocks, todos, taken]);
+  d.items.forEach((x) => {
+    if (!x || !Object.prototype.hasOwnProperty.call(n, x.type)) return; // another app's, or a kind this version doesn't know
+    const key = `${x.type}:${x.id}`;
+    if (taken.includes(key)) { here++; return; }
+    const title = String(x.text || "").replace(/\s+/g, " ").trim() || "Untitled";
+    const date = day(x.date);
+    const hm = /^(\d\d?):(\d\d)$/.exec(x.time || "");
+    const at = hm && hm[1] < 24 && hm[2] < 60 ? hm[1] * 60 + Number(hm[2]) : null;
+    let as = x.type;
+    const id = `wk-${x.type}-${x.id}`; // the same on every phone, so a restore doesn't double it
+    if (x.type === "timelog") {
+      const start = Math.min(at === null ? 720 : at, 1410);
+      if (at === null) noon++;
+      logBlocks.push({ id, title, date: date || getTodayStr(), start, end: start + 30, color: dayColor(date || getTodayStr()) });
+    } else if (x.type === "event" && date && at !== null) {
+      const start = Math.min(at, 1425);
+      planBlocks.push({ id, title, date, start, end: Math.min(1440, start + 60), color: dayColor(date), repeat: { type: "none" }, alarms: [10] });
+      if (!first || date < first) first = date;
+    } else {
+      todos.push({ id, title, date }); // an event without a time waits in the pool
+      as = "todo";
+    }
+    n[as]++;
+    taken.push(key);
+  });
+  const count = (c, one, many) => (c ? [`${c} ${c === 1 ? one : many}`] : []);
+  const got = count(n.event, "event", "events").concat(count(n.todo, "to-do", "to-dos"), count(n.timelog, "time log", "time logs"));
+  if (!got.length) {
+    note.textContent = here ? "Everything in this code is already here." : "This code has no events, to-dos or time logs. Mark your words in WordKeeper first.";
+    return;
+  }
+  if (!saveState()) {
+    [logBlocks, planBlocks, todos, taken] = JSON.parse(before);
+    note.textContent = "This phone did not save that. Turn off Private Browsing, or free some space.";
+    return;
+  }
+  if (n.todo) topView = "todo"; else if (n.timelog) topView = "log";
+  if (first && !planBlocks.some((b) => String(b.id).indexOf("wk-event-") === 0 && b.date === selectedDate)) selectedDate = first;
+  saveState();
+  closeEstablish();
+  renderAll();
+  showToast(`Established: ${listWords(got)}.${here ? " The rest was already here." : ""}${noon ? ` ${noon === 1 ? "A time log" : "Time logs"} without a time went to 12:00.` : ""}`, 6000);
+}
+document.getElementById("btnEstablish").addEventListener("click", () => {
+  const box = document.getElementById("establishBox");
+  if (box.value.trim()) { establish(box.value); return; }
+  SaveCode.paste((text) => { box.value = text; establish(text); }, () => {
+    document.getElementById("establishNote").textContent = "Hold your finger in the box, tap Paste, then tap Establish.";
+    box.focus();
+  });
+});
+document.getElementById("btnEstablishCancel").addEventListener("click", closeEstablish);
+function arrive() { // WordKeeper's link ends in #establish
+  if (location.hash !== "#establish") return;
+  try { history.replaceState(null, "", location.pathname + location.search); } catch (err) {}
+  openEstablish();
+}
+window.addEventListener("hashchange", arrive);
 document.getElementById("btnAddPlan").addEventListener("click", () => openModal("plan", null, selectedDate));
 
-function scrollToCurrentHour() {
+function scrollToCurrentHour(only) {
   const now = new Date();
   const scrollPx = Math.max(0, now.getHours() - 1.5) * HOUR_HEIGHT;
-  document.getElementById("logScroll").scrollTop = scrollPx;
-  document.getElementById("planScroll").scrollTop = scrollPx;
+  ["logScroll", "planScroll"].forEach((id) => { if (only !== id && typeof only === "string") return; document.getElementById(id).scrollTop = scrollPx; });
 }
 
 document.getElementById("btnKeep").addEventListener("click", keepCode);
@@ -1099,7 +1663,7 @@ function refresh() {
   renderAll();
 }
 window.addEventListener("storage", (e) => { if (e.key === STORAGE_KEY) refresh(); });
-window.addEventListener("pageshow", (e) => { if (e.persisted) refresh(); });
+window.addEventListener("pageshow", (e) => { if (e.persisted) { refresh(); arrive(); } });
 window.addEventListener("pagehide", keepInApp);
 
 let newer = false; // a newer version of the app is on the phone
@@ -1118,3 +1682,4 @@ if ("serviceWorker" in navigator) {
     document.addEventListener("visibilitychange", () => { if (!document.hidden) reg.update().catch(() => {}); });
   }).catch(() => {});
 }
+arrive();

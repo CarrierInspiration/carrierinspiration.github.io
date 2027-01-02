@@ -681,7 +681,7 @@ function clearAll() {
 // ---- transfer: the marked words as one code for Count the Cost and Number Your Days.
 // The format is described in the project's save-codes/transfer-code.md. Give an app its address here once it can
 // read the code; it is opened with #establish, and until then its link says that it is coming.
-var TO = { cost: { name: 'Count the Cost', url: '' }, days: { name: 'Number Your Days', url: '' } };
+var TO = { cost: { name: 'Count the Cost', url: '' }, days: { name: 'Number Your Days', url: '../number-your-days/' } };
 function amount(text) { // only when the word holds one plain number, such as 500, K500 or 1,250.50
   var m = text.replace(/(\d),(?=\d{3}(?!\d))/g, '$1').match(/\d+(?:[.:\/-]\d+)*(?:[a-z]+)?/gi) || [];
   return m.length === 1 && /^\d+(\.\d+)?$/.test(m[0]) ? parseFloat(m[0]) : null;

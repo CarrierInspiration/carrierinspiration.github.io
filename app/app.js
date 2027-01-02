@@ -30,12 +30,15 @@ var APPS = {
     },
     count: function (d) { return (d.notes || []).length; } },
   'number-your-days': { name: 'Number Your Days', url: '../number-your-days/', key: 'number_your_days_v4', shown: true, line: 'Plan your day', unit: 'block',
-    wrap: function (o) { return { days: 1, logBlocks: o.logBlocks || [], planBlocks: o.planBlocks || [], planView: o.planView, splitRatio: o.splitRatio }; },
+    wrap: function (o) { return { days: 1, logBlocks: o.logBlocks || [], planBlocks: o.planBlocks || [], todos: o.todos || [], taken: o.taken || [], planView: o.planView, splitRatio: o.splitRatio }; },
     join: function (o, d) {
       o.logBlocks = blocks(o.logBlocks, d.logBlocks); o.planBlocks = blocks(o.planBlocks, d.planBlocks);
+      // a to-do that got its time is a block with the same id
+      var has = {}; o.planBlocks.forEach(function (b) { has[b.id] = 1; });
+      o.todos = blocks(o.todos, d.todos).filter(function (t) { return !has[t.id]; }); o.taken = union(o.taken, d.taken, String);
       o.planView = o.planView || d.planView; o.splitRatio = o.splitRatio || d.splitRatio;
     },
-    count: function (d) { return (d.logBlocks || []).concat(d.planBlocks || []).filter(function (b) { return !b.sample; }).length; } },
+    count: function (d) { return (d.logBlocks || []).concat(d.planBlocks || [], d.todos || []).filter(function (b) { return !b.sample; }).length; } },
   quest: { name: 'Website Quest', url: '../quest/', key: 'website-quest-v1', shown: false, line: 'Build the ministry website', unit: 'answer',
     wrap: function (o) { return o; },
     join: function (o, d) {

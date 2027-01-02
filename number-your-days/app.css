@@ -753,6 +753,58 @@ body {
 .modal-actions > * + * { margin-left: 8px; }
 .color-swatch { margin: 0 8px 4px 0; }
 
+/* Top half: Time Log or To-Dos */
+.header-right { display: flex; align-items: center; }
+.header-right .live-clock { margin-left: 8px; }
+#logPanel .segmented button { padding: 3px 10px; white-space: nowrap; }
+.todo-pool { flex: 1; min-height: 0; display: flex; flex-direction: column; flex-wrap: wrap; align-content: flex-start; overflow-x: auto; overflow-y: hidden; padding: 6px 6px 0; touch-action: pan-x; -webkit-overflow-scrolling: touch; }
+.todo { position: relative; display: flex; align-items: stretch; width: 46vw; max-width: 230px; height: 50px; margin: 0 5px 7px; border: 2px solid var(--ink); border-radius: var(--radius-card); box-shadow: 0 2px 0 rgba(34, 34, 34, 0.22); overflow: hidden; color: var(--ink); -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.todo-tick { flex: none; width: 40px; padding: 0; border: 0; background: none; cursor: pointer; }
+.todo-tick::before { content: ""; position: absolute; left: 10px; top: 12px; width: 22px; height: 22px; border: 2px solid var(--ink); border-radius: 7px; background: #ffffff; }
+.todo-tick svg { position: absolute; left: 12px; top: 14px; width: 22px; height: 22px; fill: none; stroke: #2f7d1f; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+.todo-words { flex: 1; min-width: 0; padding: 2px 8px 2px 2px; display: flex; flex-direction: column; justify-content: center; cursor: grab; touch-action: pan-x; }
+.todo-title { font-family: var(--font-hand); font-size: 15.5px; line-height: 1; max-height: 31px; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.todo.done { opacity: 0.5; }
+.todo.done .todo-title { text-decoration: line-through; }
+.todo.lifted { opacity: 0.3; }
+.todo.ghost { position: fixed; z-index: 90; margin: 0; max-width: none; pointer-events: none; box-shadow: 0 6px 0 rgba(34, 34, 34, 0.35); }
+.todo-paste { align-items: center; justify-content: center; padding: 6px 10px; border-style: dashed; background: none; box-shadow: none; font-family: var(--font-ui); font-size: 13px; font-weight: 600; cursor: pointer; }
+.todo-pool.empty { display: block; overflow-y: auto; touch-action: pan-y; }
+.todo-pool.empty .todo-paste { width: auto; max-width: none; padding: 0 16px; }
+.todo-hint { max-width: 480px; padding: 4px 8px 10px; font-size: 14px; font-weight: 500; line-height: 1.4; color: var(--muted); }
+.color-plain { background: #ffffff; }
+.color-cream { background: var(--sun); }
+.drop-mark { position: absolute; left: 4px; right: 4px; height: 44px; padding: 4px 8px; border: 2px dashed var(--ink); border-radius: var(--radius-card); background: rgba(246, 220, 88, 0.55); font-size: 11px; font-weight: 700; z-index: 40; pointer-events: none; }
+
+.block.short .handle { height: 6px; }
+.block.short { padding-top: 2px; padding-bottom: 2px; }
+
+/* Custom repeats */
+.custom-line { display: flex; align-items: center; justify-content: space-between; margin-top: 12px; }
+.custom-line label { margin: 0; }
+.custom-line b { font-size: 14px; }
+.btn-small { padding: 2px 11px; font-size: 12px; border-radius: 9px; min-height: 30px; }
+.every { margin: 12px 0 8px; font-size: 14px; font-weight: 600; }
+.every input { display: inline-block; width: 64px; margin: 0 6px; text-align: center; }
+.cells { display: flex; margin-top: 4px; }
+.cells > * { flex: 1 1 0; min-width: 0; margin: 0 2px; }
+.cell { height: 36px; padding: 0; border: 1.5px solid #b9b4a6; border-radius: 9px; background: #ffffff; font-family: var(--font-ui); font-size: 13px; font-weight: 600; color: var(--ink); cursor: pointer; }
+.cell.wide { flex: 4 1 12px; }
+.cell.on { border: 2.5px solid var(--ink); background: var(--mon); }
+.cell-head { display: block; height: 28px; line-height: 28px; text-align: center; font-size: 12px; font-weight: 600; color: var(--muted); }
+#customDays .cell-head { align-self: center; }
+.cell-head.hit { border-radius: 8px; color: var(--ink); font-weight: 700; }
+.cell.on.day-0 { background: #d9d3c2; } .cell-head.hit.day-0 { background: #d9d3c2; }
+.cell.on.day-1, .cell-head.hit.day-1 { background: var(--mon); }
+.cell.on.day-2, .cell-head.hit.day-2 { background: var(--tue); }
+.cell.on.day-3, .cell-head.hit.day-3 { background: var(--wed); }
+.cell.on.day-4, .cell-head.hit.day-4 { background: var(--thu); }
+.cell.on.day-5, .cell-head.hit.day-5 { background: var(--fri); }
+.cell.on.day-6, .cell-head.hit.day-6 { background: var(--sat); }
+.custom-words { margin-top: 12px; font-size: 14px; font-weight: 600; line-height: 1.4; }
+.establish-note { min-height: 20px; margin-top: 8px; font-size: 14px; font-weight: 600; color: #a32a1e; }
+#establishBackdrop p { line-height: 1.4; }
+
 /* The ministry's mark, as in the other apps */
 .by { display: flex; align-items: center; justify-content: center; flex-shrink: 0; padding: 0 12px calc(4px + env(safe-area-inset-bottom)); background: var(--bg-bottom); font-size: 11px; font-weight: 500; color: var(--muted); }
 .by img { width: 18px; height: 24px; margin-right: 6px; }
@@ -766,4 +818,10 @@ body {
   .bottom-links { padding: 5px 4px 4px; }
   /* under 16px an iPhone zooms in on a box that is tapped, and stays zoomed in */
   .field input, .field select, .alarm-item select { font-size: 16px; }
+}
+@media (max-width: 350px) {
+  .app-title { font-size: 22px; }
+  .header-right .live-clock { display: none; }
+  #logPanel .segmented button { padding: 3px 7px; font-size: 12px; }
+  .save-pill { padding: 2px 6px; font-size: 10px; }
 }
