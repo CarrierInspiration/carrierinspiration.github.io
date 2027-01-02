@@ -22,7 +22,7 @@ var APPS = {
     wrap: function (o) { return { known: o.known || [], own: o.own || [] }; },
     join: function (o, d) { var low = function (w) { return String(w).toLowerCase(); }; o.known = union(o.known, d.known, String); o.own = union(o.own, d.own, low); },
     count: function (d) { var s = {}; (d.known || []).concat(d.own || []).forEach(function (w) { s[String(w).toLowerCase()] = 1; }); return Object.keys(s).length; } },
-  wordkeeper: { name: 'WordKeeper', url: '../wordkeeper/', key: 'wordkeeper.v1', shown: true, line: 'Keep your word', unit: 'note',
+  wordkeeper: { name: 'WordKeeper', url: '../wordkeeper/', key: 'wordkeeper.v1', shown: true, line: 'Keep your word', unit: 'word',
     wrap: function (o) { return { wordkeeper: 1, notes: o.notes || [], made: o.made || {} }; },
     join: function (o, d) {
       o.notes = union(o.notes, d.notes, function (n) { return String(n && n.id); }); o.made = o.made || {};
@@ -272,7 +272,7 @@ function saving() {
     ol(d, ['Open Notes, or a message to yourself.', 'Hold your finger on the page and tap Paste.']);
     p(d, 'If you ever lose this app or change your phone, copy it from there and tap Restore progress.');
     p(d, 'On this phone, your apps save themselves after every change.');
-    var own = [['wordkeeper', 'your WordKeeper notes'], ['number-your-days', 'your days']].filter(function (x) { return (S.apps[x[0]] || []).length; }).map(function (x) { return x[1]; });
+    var own = [['wordkeeper', 'your WordKeeper words'], ['number-your-days', 'your days']].filter(function (x) { return (S.apps[x[0]] || []).length; }).map(function (x) { return x[1]; });
     if (own.length) p(d, 'The code holds ' + and(own) + ', so share it only with people who may read them.');
     end(d, 'Done');
     if (navigator.share) d.insertBefore(btn('btn wide', 'Send it to Notes or a message', function () { navigator.share({ text: text }).catch(function () {}); }), d.lastChild);
@@ -283,7 +283,7 @@ function saving() {
 function isNew(id) { try { return IOS && HOUSE && !waiting(id) && !localStorage.getItem('cim.new.' + id) && localStorage.getItem(APPS[id].key) === null; } catch (e) { return false; } }
 function firstTime(id) {
   var n = app(id).name, d = screen('Do you already use ' + n + '?');
-  p(d, 'If you used ' + n + ' before you added this app, bring your ' + (id === 'wordkeeper' ? 'notes' : 'progress') + ' in first.');
+  p(d, 'If you used ' + n + ' before you added this app, bring your ' + (id === 'wordkeeper' ? 'words' : 'progress') + ' in first.');
   d.appendChild(el('h2', '', 'Yes, bring it in'));
   ol(d, ['Open ' + n + ' where you used it before: its own picture on your Home Screen, or Safari.', (id === 'spelldaspeech' ? 'Tap My words, then ' : id === 'quest' ? 'Under How to play, tap ' : 'Tap ') + 'Save my progress.', 'Come back here and tap Restore progress.']);
   d.appendChild(btn('btn wide', 'Restore progress', restoring));
